@@ -1,4 +1,4 @@
-"""Interfaz de terminal de Cobalt (rich): tema azul, banner, markdown, diffs y confirmaciones."""
+"""Cobalt terminal interface (rich): blue theme, banner, markdown, diffs and confirmations."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
-from . import __app_name__, __version__
+from . import __version__
 
 
 def _pick_code_theme() -> str:
-    """'nord' es un tema azulado; si la versión de Pygments no lo trae, usamos monokai."""
+    """'nord' is a bluish theme; if this Pygments version lacks it, use monokai."""
     try:
         from pygments.styles import get_style_by_name
 
@@ -72,7 +72,7 @@ THEME = Theme({
     "markdown.hr": "#1e40af",
 })
 
-# Letras en estilo "ANSI Shadow" (6 filas cada una).
+# "ANSI Shadow" style letters (6 rows each).
 _LETTERS: Dict[str, List[str]] = {
     "C": [" ██████╗", "██╔════╝", "██║     ", "██║     ", "╚██████╗", " ╚═════╝"],
     "O": [" ██████╗ ", "██╔═══██╗", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
@@ -92,7 +92,7 @@ _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def strip_think(text: str) -> str:
-    """Quita los bloques <think>…</think> que emiten algunos modelos de razonamiento."""
+    """Remove the <think>…</think> blocks some reasoning models emit."""
     return _THINK_RE.sub("", text or "").strip()
 
 
@@ -110,7 +110,7 @@ def _short(text: str, limit: int = 100) -> str:
 
 
 class _Tail:
-    """Muestra solo las últimas `height` líneas de otro renderable (streaming en vivo)."""
+    """Show only the last `height` lines of another renderable (live streaming)."""
 
     def __init__(self, renderable: Any, height: int) -> None:
         self.renderable = renderable
@@ -127,7 +127,7 @@ class UI:
     def __init__(self) -> None:
         self.console = Console(theme=THEME, highlight=False)
 
-    # ───────────── mensajes básicos ─────────────
+    # ───────────── basic messages ─────────────
 
     def print(self, *args: Any, **kwargs: Any) -> None:
         self.console.print(*args, **kwargs)
@@ -147,7 +147,7 @@ class UI:
                   title_align="left", border_style="#b91c1c", box=box.ROUNDED)
         )
 
-    # ───────────── banner y ayuda ─────────────
+    # ───────────── banner and help ─────────────
 
     def banner(
         self,
@@ -172,13 +172,13 @@ class UI:
         info = Table.grid(padding=(0, 2))
         info.add_column(style="muted", justify="right", no_wrap=True)
         info.add_column(overflow="fold")
-        info.add_row("modelo", Text(model or "?", style="bold #bfdbfe"))
-        info.add_row("proveedor", Text(provider_label, style="brand.light"))
-        info.add_row("carpeta", Text(str(cwd), style="brand.light"))
+        info.add_row("model", Text(model or "?", style="bold #bfdbfe"))
+        info.add_row("provider", Text(provider_label, style="brand.light"))
+        info.add_row("folder", Text(str(cwd), style="brand.light"))
         info.add_row(
-            "permisos",
-            Text("auto (no pregunta)", style="warn") if auto_approve
-            else Text("pregunta antes de tocar archivos o correr comandos", style="brand.light"),
+            "permissions",
+            Text("auto (never asks)", style="warn") if auto_approve
+            else Text("asks before editing files or running commands", style="brand.light"),
         )
         info.add_row(
             "skills",
@@ -187,32 +187,33 @@ class UI:
         info.add_row(
             "mcp",
             Text.assemble(
-                (f"{mcp_count} {'servidor' if mcp_count == 1 else 'servidores'}", "brand.light"),
-                (" conectando en segundo plano" if mcp_count else "", "muted"),
+                (f"{mcp_count} {'server' if mcp_count == 1 else 'servers'}", "brand.light"),
+                (" connecting in the background" if mcp_count else "", "muted"),
                 ("  /mcp", "muted"),
             ),
         )
         if memory_counts is not None:
             project, global_ = memory_counts
             info.add_row(
-                "memoria",
+                "memory",
                 Text.assemble(
-                    (f"{project} del proyecto · {global_} {'global' if global_ == 1 else 'globales'}", "brand.light"),
+                    (f"{project} project · {global_} global", "brand.light"),
                     ("  /memory", "muted"),
                 ),
             )
 
         tips = Text.assemble(
-            ("/help", "accent"), " comandos  ·  ",
-            ("#texto", "accent"), " recordar  ·  ",
-            ("!cmd", "accent"), " correr en tu terminal  ·  ",
-            ("Alt+Enter", "accent"), " nueva línea  ·  ",
-            ("Ctrl+C", "accent"), " cancelar  ·  ",
-            ("Ctrl+D", "accent"), " salir",
+            ("/help", "accent"), " commands  ·  ",
+            ("/model", "accent"), " pick a model  ·  ",
+            ("#text", "accent"), " remember  ·  ",
+            ("!cmd", "accent"), " run in your shell  ·  ",
+            ("Alt+Enter", "accent"), " new line  ·  ",
+            ("Ctrl+C", "accent"), " cancel  ·  ",
+            ("Ctrl+D", "accent"), " quit",
             style="muted",
         )
         subtitle = Text.assemble(
-            ("Agente de programación autónomo", "brand.light"), ("  ·  ", "muted"), (f"v{__version__}", "muted")
+            ("Autonomous coding agent", "brand.light"), ("  ·  ", "muted"), (f"v{__version__}", "muted")
         )
         body = Group(logo, Text(""), subtitle, Text(""), info, Text(""), tips)
         self.console.print(Panel(body, border_style=BORDER, box=box.ROUNDED, padding=(1, 2)))
@@ -220,18 +221,18 @@ class UI:
 
     def help(self, commands: Dict[str, str]) -> None:
         table = Table(box=box.SIMPLE_HEAD, header_style="brand", border_style=BORDER_SOFT, pad_edge=False)
-        table.add_column("Comando", style="accent", no_wrap=True)
-        table.add_column("Qué hace")
+        table.add_column("Command", style="accent", no_wrap=True)
+        table.add_column("What it does")
         for command, description in commands.items():
             table.add_row(command, description)
         table.add_row("", "")
-        table.add_row("/<skill> [args]", "Invoca una skill instalada (ver /skills)")
-        table.add_row("#<texto>", "Guarda un recuerdo en la memoria del proyecto")
-        table.add_row("!<comando>", "Corre un comando en tu terminal y se lo pasa al modelo como contexto")
-        table.add_row("Alt+Enter", "Nueva línea dentro del mensaje")
-        table.add_row("Ctrl+C", "Cancela la respuesta o el comando en curso")
-        table.add_row("Ctrl+D", "Salir")
-        self.console.print(Panel(table, title=Text("Ayuda", style="brand"), title_align="left",
+        table.add_row("/<skill> [args]", "Run an installed skill (see /skills)")
+        table.add_row("#<text>", "Save a memory for this project")
+        table.add_row("!<command>", "Run a command in your shell and pass its output to the model")
+        table.add_row("Alt+Enter", "New line inside the message")
+        table.add_row("Ctrl+C", "Cancel the current answer or command")
+        table.add_row("Ctrl+D", "Quit")
+        self.console.print(Panel(table, title=Text("Help", style="brand"), title_align="left",
                                  border_style=BORDER, box=box.ROUNDED))
 
     def show_config(self, rows: Sequence[Tuple[str, str]], keys: Dict[str, bool], env_files: Sequence[Path]) -> None:
@@ -246,38 +247,42 @@ class UI:
                 key_text.append("  ")
             key_text.append(("✓ " if present else "✗ ") + provider, style="ok" if present else "muted")
         table.add_row("API keys", key_text)
-        files = "\n".join(str(p) for p in env_files) or "ninguno (usando variables del sistema)"
-        table.add_row(".env cargados", Text(files, style="brand.light"))
-        self.console.print(Panel(table, title=Text("Configuración", style="brand"), title_align="left",
+        files = "\n".join(str(p) for p in env_files) or "none (using system environment variables)"
+        table.add_row(".env loaded", Text(files, style="brand.light"))
+        self.console.print(Panel(table, title=Text("Configuration", style="brand"), title_align="left",
                                  border_style=BORDER, box=box.ROUNDED))
 
-    def list_models(self, models: Sequence[str], current: str) -> None:
+    def list_models(self, models: Sequence[str], current: str, hint: str = "") -> None:
+        """Plain list, used when there is no interactive terminal for the picker."""
         if not models:
-            self.note("No se encontraron modelos.")
+            self.note("No models found.")
             return
         items = [Text(("● " if m == current else "  ") + m, style="brand" if m == current else "brand.light")
                  for m in models]
-        self.console.print(Panel(Columns(items, padding=(0, 3)), title=Text(f"Modelos ({len(models)})", style="brand"),
+        body: Any = Columns(items, padding=(0, 3))
+        if hint:
+            body = Group(body, Text(hint, style="muted"))
+        self.console.print(Panel(body, title=Text(f"Models ({len(models)})", style="brand"),
                                  title_align="left", border_style=BORDER, box=box.ROUNDED))
 
     def list_skills(self, skills: Sequence[Any], directories: Sequence[Tuple[Path, str]]) -> None:
         if not skills:
             body: Any = Text.assemble(
-                ("No hay skills instaladas.\n", "brand.light"),
-                ("Creá una carpeta con un SKILL.md en ~/.cobalt/skills/<nombre>/ "
-                 "o en .cobalt/skills/<nombre>/ dentro del proyecto.", "muted"),
+                ("No skills installed.\n", "brand.light"),
+                ("Create a folder with a SKILL.md in ~/.cobalt/skills/<name>/ "
+                 "or in .cobalt/skills/<name>/ inside the project.", "muted"),
             )
         else:
             table = Table(box=box.SIMPLE_HEAD, header_style="brand", border_style=BORDER_SOFT, pad_edge=False,
                           expand=True)
             table.add_column("Skill", style="accent", no_wrap=True)
-            table.add_column("Origen", style="muted", no_wrap=True)
-            table.add_column("Descripción", ratio=1)
+            table.add_column("Source", style="muted", no_wrap=True)
+            table.add_column("Description", ratio=1)
             for skill in skills:
                 table.add_row("/" + skill.name, skill.source, skill.description or "")
-            footer = Text("Invocala con /<skill> [argumentos] o dejá que el modelo la use sola.", style="muted")
+            footer = Text("Run it with /<skill> [arguments] or let the model use it on its own.", style="muted")
             body = Group(table, footer)
-        searched = Text("Carpetas: " + (", ".join(str(d) for d, _ in directories) or "ninguna existe todavía"),
+        searched = Text("Folders: " + (", ".join(str(d) for d, _ in directories) or "none exists yet"),
                         style="muted")
         self.console.print(Panel(Group(body, searched), title=Text(f"Skills ({len(skills)})", style="brand"),
                                  title_align="left", border_style=BORDER, box=box.ROUNDED))
@@ -288,55 +293,55 @@ class UI:
         if servers:
             table = Table(box=box.SIMPLE_HEAD, header_style="brand", border_style=BORDER_SOFT, pad_edge=False,
                           expand=True)
-            table.add_column("Servidor", style="accent", no_wrap=True)
-            table.add_column("Tipo", style="muted", no_wrap=True)
-            table.add_column("Estado", no_wrap=True)
+            table.add_column("Server", style="accent", no_wrap=True)
+            table.add_column("Type", style="muted", no_wrap=True)
+            table.add_column("Status", no_wrap=True)
             table.add_column("Tools", justify="right", no_wrap=True)
-            table.add_column("Detalle", ratio=1, overflow="fold")
-            styles = {"conectado": "ok", "conectando": "warn", "pendiente": "warn", "error": "err"}
+            table.add_column("Detail", ratio=1, overflow="fold")
+            styles = {"connected": "ok", "connecting": "warn", "pending": "warn", "error": "err"}
             for server in servers:
                 status = server.status
                 detail = server.error if status == "error" else server.config.summary()
                 table.add_row(server.name, server.config.transport,
                               Text(status, style=styles.get(status, "muted")),
-                              str(len(server.tools)) if status == "conectado" else "-",
+                              str(len(server.tools)) if status == "connected" else "-",
                               Text(detail, style="err" if status == "error" else "muted"))
             parts.append(table)
         else:
             parts.append(Text.assemble(
-                ("No hay servidores MCP configurados.\n", "brand.light"),
-                ("Agregalos en ~/.cobalt/mcp.json (global) o en .mcp.json dentro del proyecto. "
-                 "Ejemplo en mcp.example.json.", "muted"),
+                ("No MCP servers configured.\n", "brand.light"),
+                ("Add them to ~/.cobalt/mcp.json (global) or to .mcp.json inside the project. "
+                 "See mcp.example.json for an example.", "muted"),
             ))
         for error in errors:
             parts.append(Text("✗ " + error, style="err"))
         if untrusted:
-            parts.append(Text("Sin iniciar (no confiaste en el proyecto): " + ", ".join(untrusted), style="warn"))
-        files = ", ".join(str(p) for p in config_files) or "ninguno"
-        parts.append(Text(f"Configuración: {files}", style="muted"))
-        parts.append(Text("/mcp tools lista las herramientas · /mcp reload reconecta", style="muted"))
-        self.console.print(Panel(Group(*parts), title=Text("Servidores MCP", style="brand"), title_align="left",
+            parts.append(Text("Not started (you did not trust this project): " + ", ".join(untrusted), style="warn"))
+        files = ", ".join(str(p) for p in config_files) or "none"
+        parts.append(Text(f"Configuration: {files}", style="muted"))
+        parts.append(Text("/mcp tools lists the tools · /mcp reload reconnects", style="muted"))
+        self.console.print(Panel(Group(*parts), title=Text("MCP servers", style="brand"), title_align="left",
                                  border_style=BORDER, box=box.ROUNDED))
 
     def show_mcp_tools(self, entries: Sequence[Tuple[str, str, str]]) -> None:
         if not entries:
-            self.note("No hay herramientas MCP disponibles (¿los servidores están conectados? /mcp).")
+            self.note("No MCP tools available (are the servers connected? /mcp).")
             return
         table = Table(box=box.SIMPLE_HEAD, header_style="brand", border_style=BORDER_SOFT, pad_edge=False,
                       expand=True)
-        table.add_column("Servidor", style="muted", no_wrap=True)
-        table.add_column("Herramienta", style="accent", no_wrap=True)
-        table.add_column("Descripción", ratio=1)
+        table.add_column("Server", style="muted", no_wrap=True)
+        table.add_column("Tool", style="accent", no_wrap=True)
+        table.add_column("Description", ratio=1)
         for server, tool, description in entries:
             table.add_row(server, tool, _short(description, 160))
-        self.console.print(Panel(table, title=Text(f"Herramientas MCP ({len(entries)})", style="brand"),
+        self.console.print(Panel(table, title=Text(f"MCP tools ({len(entries)})", style="brand"),
                                  title_align="left", border_style=BORDER, box=box.ROUNDED))
 
     def show_memory(self, project: Sequence[Any], global_: Sequence[Any], project_path: Path,
                     global_path: Path) -> None:
         parts: List[Any] = []
-        for title, entries, path in (("Este proyecto", project, project_path), ("Global (todos tus proyectos)",
-                                                                                global_, global_path)):
+        for title, entries, path in (("This project", project, project_path), ("Global (all your projects)",
+                                                                               global_, global_path)):
             parts.append(Text(f"{title} ({len(entries)})", style="brand"))
             if entries:
                 table = Table.grid(padding=(0, 2))
@@ -347,44 +352,44 @@ class UI:
                     table.add_row(entry.id, entry.text, entry.date)
                 parts.append(table)
             else:
-                parts.append(Text("  (vacía)", style="muted"))
+                parts.append(Text("  (empty)", style="muted"))
             parts.append(Text(f"  {path}", style="muted"))
             parts.append(Text(""))
         parts.append(Text.assemble(
-            ("#texto", "accent"), " o ", ("/memory add <texto>", "accent"), " guarda en el proyecto · ",
-            ("/memory global <texto>", "accent"), " guarda global · ", ("/memory forget P1", "accent"), " borra",
+            ("#text", "accent"), " or ", ("/memory add <text>", "accent"), " saves to the project · ",
+            ("/memory global <text>", "accent"), " saves globally · ", ("/memory forget P1", "accent"), " deletes",
             style="muted",
         ))
-        self.console.print(Panel(Group(*parts), title=Text("Memoria", style="brand"), title_align="left",
+        self.console.print(Panel(Group(*parts), title=Text("Memory", style="brand"), title_align="left",
                                  border_style=BORDER, box=box.ROUNDED))
 
     def list_sessions(self, sessions: Sequence[Any], current_id: str) -> None:
         if not sessions:
-            self.note("No hay conversaciones guardadas en esta carpeta todavía.")
+            self.note("No saved conversations in this folder yet.")
             return
         table = Table(box=box.SIMPLE_HEAD, header_style="brand", border_style=BORDER_SOFT, pad_edge=False,
                       expand=True)
         table.add_column("#", style="accent", justify="right", no_wrap=True)
-        table.add_column("Conversación", ratio=1)
-        table.add_column("Mensajes", justify="right", style="muted", no_wrap=True)
-        table.add_column("Última vez", style="muted", no_wrap=True)
+        table.add_column("Conversation", ratio=1)
+        table.add_column("Messages", justify="right", style="muted", no_wrap=True)
+        table.add_column("Last used", style="muted", no_wrap=True)
         for index, session in enumerate(sessions, start=1):
             title = Text(session.title, style="brand" if session.id == current_id else "default")
             if session.id == current_id:
-                title.append("  (actual)", style="muted")
+                title.append("  (current)", style="muted")
             table.add_row(str(index), title, str(session.messages), session.updated.replace("T", " ")[:16])
-        footer = Text.assemble(("/resume <número>", "accent"), " para retomar una · ",
-                               ("cobalt -c", "accent"), " retoma la última al abrir", style="muted")
-        self.console.print(Panel(Group(table, footer), title=Text("Conversaciones guardadas", style="brand"),
+        footer = Text.assemble(("/resume <number>", "accent"), " resumes one · ",
+                               ("cobalt -c", "accent"), " resumes the latest on start", style="muted")
+        self.console.print(Panel(Group(table, footer), title=Text("Saved conversations", style="brand"),
                                  title_align="left", border_style=BORDER, box=box.ROUNDED))
 
     def show_resumed(self, title: str, count: int, updated: str, last_reply: str) -> None:
         body = Text.assemble(
-            ("Retomando: ", "muted"), (title, "brand.light"), "\n",
-            (f"{count} mensajes · última vez {updated.replace('T', ' ')[:16]}", "muted"),
+            ("Resuming: ", "muted"), (title, "brand.light"), "\n",
+            (f"{count} messages · last used {updated.replace('T', ' ')[:16]}", "muted"),
         )
         if last_reply:
-            body.append("\n\nÚltima respuesta: ", style="muted")
+            body.append("\n\nLast answer: ", style="muted")
             body.append(_short(" ".join(last_reply.split()), 280), style="default")
         self.console.print(Panel(body, border_style=BORDER_SOFT, box=box.ROUNDED))
 
@@ -395,17 +400,17 @@ class UI:
             text = str(arguments)
         lines = text.splitlines()
         if len(lines) > max_lines:
-            text = "\n".join(lines[:max_lines]) + f"\n… {len(lines) - max_lines} líneas más"
+            text = "\n".join(lines[:max_lines]) + f"\n… {len(lines) - max_lines} more lines"
         self.console.print(Panel(Syntax(text, "json", theme=CODE_THEME, word_wrap=True),
                                  title=Text(label, style="diff.file"), title_align="left",
                                  border_style=BORDER_SOFT, box=box.ROUNDED))
 
     def confirm(self, question: str) -> bool:
-        """Pregunta de sí/no (por ejemplo, confiar en los servidores MCP de un proyecto)."""
+        """Yes/no question (for example, trusting the MCP servers of a project)."""
         if not sys.stdin or not sys.stdin.isatty():
             return False
         self.console.print(Panel(Text(question), border_style="#b45309", box=box.ROUNDED))
-        prompt = Text.assemble(("  ", ""), ("[s/n]", "bold #60a5fa"), " › ")
+        prompt = Text.assemble(("  ", ""), ("[y/n]", "bold #60a5fa"), " › ")
         while True:
             try:
                 answer = self.console.input(prompt).strip().lower()
@@ -416,12 +421,12 @@ class UI:
                 return True
             if answer in ("n", "no"):
                 return False
-            self.console.print(Text("  Respondé s o n.", style="warn"))
+            self.console.print(Text("  Please answer y or n.", style="warn"))
 
     def goodbye(self) -> None:
-        self.console.print(Text("\n◆ Hasta la próxima.", style="brand"))
+        self.console.print(Text("\n◆ See you next time.", style="brand"))
 
-    # ───────────── respuesta del modelo ─────────────
+    # ───────────── model answers ─────────────
 
     def assistant(self, text: str) -> None:
         text = strip_think(text)
@@ -438,7 +443,7 @@ class UI:
         self.console.print(Text("  ◆ " + " · ".join(parts), style="muted"))
         self.console.print()
 
-    # ───────────── herramientas ─────────────
+    # ───────────── tools ─────────────
 
     def tool_call(self, name: str, detail: str = "") -> None:
         line = Text.assemble(("● ", "accent"), (name, "tool"))
@@ -463,7 +468,7 @@ class UI:
         old_no = new_no = 0
         for index, line in enumerate(body_lines):
             if index >= max_lines:
-                body.append(f"… {len(body_lines) - max_lines} líneas más del diff\n", style="muted")
+                body.append(f"… {len(body_lines) - max_lines} more diff lines\n", style="muted")
                 break
             match = _HUNK_RE.match(line)
             if match:
@@ -498,8 +503,8 @@ class UI:
             Syntax(snippet or " ", lexer, theme=CODE_THEME, line_numbers=True, word_wrap=True)
         ]
         if len(lines) > max_lines:
-            renderables.append(Text(f"… {len(lines) - max_lines} líneas más", style="muted"))
-        title = Text.assemble((rel_path, "diff.file"), "  ", ("nuevo", "ok"), "  ", (f"{len(lines)} líneas", "muted"))
+            renderables.append(Text(f"… {len(lines) - max_lines} more lines", style="muted"))
+        title = Text.assemble((rel_path, "diff.file"), "  ", ("new", "ok"), "  ", (f"{len(lines)} lines", "muted"))
         self.console.print(Panel(Group(*renderables), title=title, title_align="left",
                                  border_style=BORDER_SOFT, box=box.ROUNDED))
 
@@ -513,21 +518,21 @@ class UI:
 
     def command_done(self, code: Optional[int], seconds: float, timed_out: bool, interrupted: bool) -> None:
         if interrupted:
-            status, style = "interrumpido", "warn"
+            status, style = "interrupted", "warn"
         elif timed_out:
             status, style = "timeout", "warn"
         else:
             status, style = f"exit {code}", "ok" if code == 0 else "err"
         self.console.print(Text.assemble(("  └ ", "muted"), (status, style), (f" · {seconds:.1f}s", "muted")))
 
-    # ───────────── confirmaciones ─────────────
+    # ───────────── confirmations ─────────────
 
     def ask_approval(self, question: str) -> Tuple[str, str]:
-        """Devuelve ('yes'|'no'|'auto', indicaciones_opcionales)."""
+        """Return ('yes'|'no'|'auto', optional_feedback)."""
         if not sys.stdin or not sys.stdin.isatty():
-            self.warn("Sin terminal interactiva: acción rechazada (usá --yes para aprobar automáticamente).")
+            self.warn("No interactive terminal: action rejected (use --yes to approve automatically).")
             return "no", ""
-        prompt = Text.assemble(("  ", ""), (question, "bold"), " ", ("[s/n/auto]", "bold #60a5fa"), " › ")
+        prompt = Text.assemble(("  ", ""), (question, "bold"), " ", ("[y/n/auto]", "bold #60a5fa"), " › ")
         while True:
             try:
                 answer = self.console.input(prompt).strip().lower()
@@ -541,24 +546,24 @@ class UI:
             if answer in ("n", "no"):
                 try:
                     feedback = self.console.input(
-                        Text("  ¿Qué debería hacer en su lugar? (Enter para omitir) › ", style="muted")
+                        Text("  What should I do instead? (Enter to skip) › ", style="muted")
                     ).strip()
                 except (KeyboardInterrupt, EOFError):
                     self.console.print()
                     feedback = ""
                 return "no", feedback
-            self.console.print(Text("  Respondé s, n o auto.", style="warn"))
+            self.console.print(Text("  Please answer y, n or auto.", style="warn"))
 
 
 class StreamView:
-    """Spinner mientras el modelo piensa y texto en vivo mientras responde."""
+    """Spinner while the model thinks, live text while it answers."""
 
-    def __init__(self, ui: UI, label: str = "Pensando…") -> None:
+    def __init__(self, ui: UI, label: str = "Thinking…") -> None:
         self.ui = ui
         self.console = ui.console
         self.text = ""
         self._status = self.console.status(
-            Text.assemble((label, "brand.light"), ("  ctrl+c para cancelar", "muted")),
+            Text.assemble((label, "brand.light"), ("  ctrl+c to cancel", "muted")),
             spinner="dots", spinner_style="brand",
         )
         self._live: Optional[Live] = None
@@ -585,8 +590,8 @@ class StreamView:
         lines = visible.splitlines()
         keep = height * 2
         if len(lines) > keep:
-            # Recortamos el texto fuente para no re-renderizar todo; si el corte cae dentro
-            # de un bloque de código, reabrimos la valla para que siga resaltado.
+            # Trim the source text so we do not re-render everything; if the cut falls inside
+            # a code block, reopen the fence so it stays highlighted.
             hidden_fences = sum(1 for line in lines[:-keep] if line.lstrip().startswith("```"))
             visible = ("```\n" if hidden_fences % 2 else "") + "\n".join(lines[-keep:])
         self._live.update(_Tail(_bullet_row(Markdown(visible, code_theme=CODE_THEME)), height), refresh=True)

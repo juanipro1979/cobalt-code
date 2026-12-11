@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cobalt-code"
-version = "0.3.0"
-description = "Cobalt: agente de programación autónomo para la terminal (Ollama + APIs compatibles con OpenAI)."
+version = "0.4.0"
+description = "Cobalt: an autonomous coding agent for the terminal (Ollama + OpenAI-compatible APIs)."
 readme = "README.md"
 requires-python = ">=3.9"
 keywords = ["ai", "agent", "cli", "coding", "ollama", "openai", "groq", "gemini"]
@@ -28,11 +28,12 @@ Homepage = "https://github.com/juanipro1979/cobalt-code"
 
 [project.scripts]
 cobalt = "cobalt_code.cli:main"
+cobalt-code = "cobalt_code.cli:main"
 mi-code = "cobalt_code.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["cobalt_code*"]
 
 [tool.setuptools.package-data]
-# cobalt_code/resources: plantillas y skills de ejemplo que se copian a ~/.cobalt en el primer arranque.
+# cobalt_code/resources: templates and example skills copied to ~/.cobalt on first run.
 "*" = ["*.md", "*.json", "env.example"]

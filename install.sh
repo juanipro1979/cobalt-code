@@ -1,22 +1,22 @@
 #!/bin/sh
-# Cobalt - instalador para macOS, Linux y WSL.
+# Cobalt - installer for macOS, Linux and WSL.
 #
-# Con un solo comando:
+# With a single command:
 #   curl -fsSL https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | sh
 #
-# Desde una copia del código:
-#   sh install.sh              instala o actualiza
-#   sh install.sh --dev        instalación editable (ves tus cambios al instante)
-#   sh install.sh --uninstall  desinstala (conserva ~/.cobalt: config, memoria y skills)
+# From a copy of the source code:
+#   sh install.sh              install or update
+#   sh install.sh --dev        editable install (your changes apply right away)
+#   sh install.sh --uninstall  uninstall (keeps ~/.cobalt: config, memory and skills)
 #
-# Qué hace:
-#   1. Busca Python 3.9+ y crea un entorno aislado en ~/.cobalt/venv (no toca tu Python del sistema).
-#      Si falta el módulo venv (Debian/Ubuntu sin python3-venv), se arregla solo, sin sudo.
-#   2. Instala Cobalt y deja los comandos cobalt y mi-code en ~/.local/bin (y lo agrega al PATH).
-#   3. Crea ~/.cobalt/.env, ~/.cobalt/mcp.json y ~/.cobalt/skills si no existen.
+# What it does:
+#   1. Finds Python 3.9+ and creates an isolated environment in ~/.cobalt/venv (your system Python is untouched).
+#      If the venv module is missing (Debian/Ubuntu without python3-venv), it works around it, no sudo needed.
+#   2. Installs Cobalt and puts the cobalt, cobalt-code and mi-code commands in ~/.local/bin (added to PATH).
+#   3. Creates ~/.cobalt/.env, ~/.cobalt/mcp.json and ~/.cobalt/skills if they do not exist.
 #
-# Variables opcionales: COBALT_HOME, COBALT_BIN_DIR, COBALT_REPO, COBALT_REF,
-# COBALT_SOURCE (carpeta, .zip o URL de donde instalar) y COBALT_NO_PATH=1 (no tocar el PATH).
+# Optional variables: COBALT_HOME, COBALT_BIN_DIR, COBALT_REPO, COBALT_REF,
+# COBALT_SOURCE (folder, .zip or URL to install from) and COBALT_NO_PATH=1 (leave PATH alone).
 set -eu
 
 REPO="${COBALT_REPO:-juanipro1979/cobalt-code}"
@@ -24,7 +24,7 @@ REF="${COBALT_REF:-main}"
 PREFIX="${COBALT_HOME:-$HOME/.cobalt}"
 BIN_DIR="${COBALT_BIN_DIR:-$HOME/.local/bin}"
 VENV="$PREFIX/venv"
-NAMES="cobalt mi-code"
+NAMES="cobalt cobalt-code mi-code"
 TMP_DIR=""
 
 if [ -t 1 ]; then
@@ -40,13 +40,13 @@ warn() { printf '%s  ! %s%s\n' "$C_YELLOW" "$*" "$C_OFF"; }
 fail() { printf '%s  ✗ %s%s\n' "$C_RED" "$*" "$C_OFF" >&2; cleanup; exit 1; }
 cleanup() { if [ -n "$TMP_DIR" ]; then rm -rf "$TMP_DIR"; fi; }
 
-download() {  # download <url> <archivo>
+download() {  # download <url> <file>
   if command -v curl > /dev/null 2>&1; then
     curl -fsSL "$1" -o "$2"
   elif command -v wget > /dev/null 2>&1; then
     wget -qO "$2" "$1"
   else
-    fail "Necesito curl o wget para descargar $1"
+    fail "curl or wget is needed to download $1"
   fi
 }
 
@@ -57,7 +57,7 @@ banner() {
   blue ' / /   / __ \/ __ \/ __ `/ / __/'
   blue '/ /___/ /_/ / /_/ / /_/ / / /_  '
   blue '\____/\____/_.___/\__,_/_/\__/  '
-  printf '%s  instalador de Cobalt%s\n\n' "$C_DIM" "$C_OFF"
+  printf '%s  Cobalt installer%s\n\n' "$C_DIM" "$C_OFF"
 }
 
 find_python() {
@@ -73,20 +73,20 @@ find_python() {
 
 python_hint() {
   case "$(uname -s)" in
-    Darwin) echo "Instalalo con: brew install python  (o xcode-select --install)" ;;
+    Darwin) echo "Install it with: brew install python  (or xcode-select --install)" ;;
     *)
-      if command -v apt-get > /dev/null 2>&1; then echo "Instalalo con: sudo apt install python3"
-      elif command -v dnf > /dev/null 2>&1; then echo "Instalalo con: sudo dnf install python3"
-      elif command -v pacman > /dev/null 2>&1; then echo "Instalalo con: sudo pacman -S python"
-      elif command -v apk > /dev/null 2>&1; then echo "Instalalo con: sudo apk add python3"
-      else echo "Instalalo desde https://www.python.org/downloads/"
+      if command -v apt-get > /dev/null 2>&1; then echo "Install it with: sudo apt install python3"
+      elif command -v dnf > /dev/null 2>&1; then echo "Install it with: sudo dnf install python3"
+      elif command -v pacman > /dev/null 2>&1; then echo "Install it with: sudo pacman -S python"
+      elif command -v apk > /dev/null 2>&1; then echo "Install it with: sudo apk add python3"
+      else echo "Install it from https://www.python.org/downloads/"
       fi ;;
   esac
 }
 
 venv_python() {
   if [ -x "$VENV/bin/python" ]; then echo "$VENV/bin/python"
-  elif [ -x "$VENV/Scripts/python.exe" ]; then echo "$VENV/Scripts/python.exe"  # Git Bash en Windows
+  elif [ -x "$VENV/Scripts/python.exe" ]; then echo "$VENV/Scripts/python.exe"  # Git Bash on Windows
   else echo "$VENV/bin/python"
   fi
 }
@@ -95,8 +95,8 @@ create_venv() {  # create_venv <python>
   if "$1" -m venv "$VENV" > /dev/null 2>&1; then
     return 0
   fi
-  # Debian/Ubuntu sin python3-venv: entorno sin pip + get-pip.py oficial (no hace falta sudo).
-  warn "Python no trae ensurepip (falta python3-venv): instalo pip en el entorno con get-pip.py"
+  # Debian/Ubuntu without python3-venv: environment without pip + the official get-pip.py (no sudo needed).
+  warn "This Python has no ensurepip (python3-venv is missing): installing pip with get-pip.py"
   rm -rf "$VENV"
   "$1" -m venv --without-pip "$VENV" > /dev/null 2>&1 || return 1
   download "https://bootstrap.pypa.io/get-pip.py" "$TMP_DIR/get-pip.py" || return 1
@@ -105,10 +105,10 @@ create_venv() {  # create_venv <python>
 
 add_to_path() {
   case ":$PATH:" in
-    *":$BIN_DIR:"*) ok "$BIN_DIR ya está en el PATH"; return 0 ;;
+    *":$BIN_DIR:"*) ok "$BIN_DIR is already in PATH"; return 0 ;;
   esac
   if [ "${COBALT_NO_PATH:-0}" = "1" ]; then
-    warn "Agregá $BIN_DIR a tu PATH para usar cobalt."
+    warn "Add $BIN_DIR to your PATH to use cobalt."
     return 0
   fi
   line="export PATH=\"$BIN_DIR:\$PATH\""
@@ -121,7 +121,7 @@ add_to_path() {
   mkdir -p "$(dirname "$rc")"
   if ! grep -qsF "# cobalt" "$rc"; then
     printf '\n%s  # cobalt\n' "$line" >> "$rc"
-    ok "Agregué $BIN_DIR al PATH en $rc"
+    ok "Added $BIN_DIR to PATH in $rc"
   fi
   RELOAD_HINT="$rc"
 }
@@ -134,17 +134,17 @@ main() {
       --dev|-e) EDITABLE=1 ;;
       --uninstall) MODE="uninstall" ;;
       -h|--help) sed -n '2,19p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; return 0 ;;
-      *) fail "Opción desconocida: $arg (usá --help)" ;;
+      *) fail "Unknown option: $arg (see --help)" ;;
     esac
   done
 
   banner
 
   if [ "$MODE" = "uninstall" ]; then
-    step "Desinstalando Cobalt de $PREFIX"
+    step "Uninstalling Cobalt from $PREFIX"
     rm -rf "$VENV"
     for name in $NAMES; do rm -f "$BIN_DIR/$name"; done
-    ok "Listo. Se conservaron tu configuración, memoria y skills en $PREFIX (borralo a mano si querés)."
+    ok "Done. Your configuration, memory and skills were kept in $PREFIX (delete it by hand if you want)."
     return 0
   fi
 
@@ -158,59 +158,59 @@ main() {
   else SOURCE="https://github.com/$REPO/archive/refs/heads/$REF.zip"
   fi
   if [ "$EDITABLE" = "1" ] && [ -z "$ROOT" ]; then
-    fail "--dev necesita correr install.sh desde una copia local del código."
+    fail "--dev needs install.sh to run from a local copy of the source code."
   fi
   TMP_DIR="$(mktemp -d)"
   trap cleanup EXIT
 
-  step "Buscando Python 3.9 o superior"
-  PY="$(find_python)" || fail "No encontré Python 3.9+. $(python_hint)"
+  step "Looking for Python 3.9 or newer"
+  PY="$(find_python)" || fail "Python 3.9+ was not found. $(python_hint)"
   ok "Python $("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])') ($PY)"
 
   mkdir -p "$PREFIX"
   VPY="$(venv_python)"
   if [ -x "$VPY" ] && "$VPY" -m pip --version > /dev/null 2>&1; then
-    ok "Entorno virtual existente: $VENV"
+    ok "Existing virtual environment: $VENV"
   else
     rm -rf "$VENV"
-    step "Creando entorno virtual en $VENV"
-    create_venv "$PY" || fail "No pude crear el entorno virtual. En Debian/Ubuntu: sudo apt install python3-venv"
+    step "Creating a virtual environment in $VENV"
+    create_venv "$PY" || fail "Could not create the virtual environment. On Debian/Ubuntu: sudo apt install python3-venv"
     VPY="$(venv_python)"
   fi
 
-  step "Actualizando pip"
-  "$VPY" -m pip install --quiet --disable-pip-version-check --upgrade pip || fail "Falló la actualización de pip."
+  step "Updating pip"
+  "$VPY" -m pip install --quiet --disable-pip-version-check --upgrade pip || fail "Updating pip failed."
 
   case "$SOURCE" in
     http://*|https://*)
-      step "Descargando Cobalt desde $SOURCE"
-      download "$SOURCE" "$TMP_DIR/cobalt-code.zip" || fail "No pude descargar $SOURCE"
+      step "Downloading Cobalt from $SOURCE"
+      download "$SOURCE" "$TMP_DIR/cobalt-code.zip" || fail "Could not download $SOURCE"
       SOURCE="$TMP_DIR/cobalt-code.zip"
       ;;
   esac
 
   if [ "$EDITABLE" = "1" ]; then
-    step "Instalando Cobalt en modo editable desde $SOURCE"
-    "$VPY" -m pip install --quiet --disable-pip-version-check -e "$SOURCE" || fail "Falló la instalación."
+    step "Installing Cobalt in editable mode from $SOURCE"
+    "$VPY" -m pip install --quiet --disable-pip-version-check -e "$SOURCE" || fail "The installation failed."
   else
-    step "Instalando Cobalt y sus dependencias"
+    step "Installing Cobalt and its dependencies"
     "$VPY" -m pip install --quiet --disable-pip-version-check --upgrade --force-reinstall --no-deps "$SOURCE" \
-      || fail "Falló la instalación."
-    "$VPY" -m pip install --quiet --disable-pip-version-check "$SOURCE" || fail "Falló la instalación de las dependencias."
+      || fail "The installation failed."
+    "$VPY" -m pip install --quiet --disable-pip-version-check "$SOURCE" || fail "Installing the dependencies failed."
   fi
-  ok "Paquete instalado"
+  ok "Package installed"
 
-  step "Creando los comandos en $BIN_DIR"
+  step "Creating the commands in $BIN_DIR"
   mkdir -p "$BIN_DIR"
   SCRIPTS="$(dirname "$VPY")"
   for name in $NAMES; do
     target="$SCRIPTS/$name"
     [ -e "$target" ] || target="$SCRIPTS/$name.exe"
-    [ -e "$target" ] || fail "No se generó $SCRIPTS/$name"
+    [ -e "$target" ] || fail "$SCRIPTS/$name was not generated"
     printf '#!/bin/sh\nexec "%s" "$@"\n' "$target" > "$BIN_DIR/$name"
     chmod +x "$BIN_DIR/$name"
   done
-  ok "cobalt y mi-code listos"
+  ok "cobalt, cobalt-code and mi-code are ready"
 
   COBALT_HOME="$PREFIX" "$VPY" -m cobalt_code.firstrun | while IFS= read -r created; do ok "$created"; done
 
@@ -218,13 +218,13 @@ main() {
   add_to_path
 
   echo
-  blue "  Cobalt instalado."
+  blue "  Cobalt is installed."
   if [ -n "$RELOAD_HINT" ]; then
-    echo "  Abrí una terminal nueva (o ejecutá: . $RELOAD_HINT) y escribí:  cobalt"
+    echo "  Open a new terminal (or run: . $RELOAD_HINT) and type:  cobalt"
   else
-    echo "  Escribí:  cobalt"
+    echo "  Type:  cobalt"
   fi
-  printf '%s  Configurá tus API keys en: %s%s\n\n' "$C_DIM" "$PREFIX/.env" "$C_OFF"
+  printf '%s  Set your API keys in: %s%s\n\n' "$C_DIM" "$PREFIX/.env" "$C_OFF"
 }
 
 main "$@"

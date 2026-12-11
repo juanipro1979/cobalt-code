@@ -1,11 +1,11 @@
-"""Memoria de Cobalt: lo que recuerda entre sesiones y las conversaciones guardadas.
+"""Cobalt memory: what it remembers between sessions, and the saved conversations.
 
-Recuerdos (Markdown, se pueden editar a mano; una línea "- ..." por recuerdo):
-    ~/.cobalt/memory/global.md                     sobre vos: valen en todos los proyectos
-    ~/.cobalt/memory/projects/<carpeta>-<hash>.md  sobre un proyecto en particular
+Memories (Markdown, editable by hand; one "- ..." line per memory):
+    ~/.cobalt/memory/global.md                    about you: valid in every project
+    ~/.cobalt/memory/projects/<folder>-<hash>.md  about one particular project
 
-Conversaciones (para retomarlas con `cobalt -c`, `cobalt --resume` o `/resume`):
-    ~/.cobalt/sessions/<carpeta>-<hash>/<id>.json
+Conversations (resume them with `cobalt -c`, `cobalt --resume` or `/resume`):
+    ~/.cobalt/sessions/<folder>-<hash>/<id>.json
 """
 
 from __future__ import annotations
@@ -67,11 +67,11 @@ FORGET_SCHEMA: Dict[str, Any] = {
 
 
 def project_key(root: Path) -> str:
-    """Nombre de carpeta estable y único para guardar datos de un proyecto."""
+    """Stable, unique folder name used to store a project's data."""
     resolved = root.resolve()
     normalized = str(resolved).lower() if os.name == "nt" else str(resolved)
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
-    name = re.sub(r"[^A-Za-z0-9._-]+", "-", resolved.name).strip("-.")[:40] or "raiz"
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", resolved.name).strip("-.")[:40] or "root"
     return f"{name}-{digest}"
 
 
@@ -86,7 +86,7 @@ def _now() -> str:
     return dt.datetime.now().replace(microsecond=0).isoformat()
 
 
-# ───────────────────────── recuerdos ─────────────────────────
+# ───────────────────────── memories ─────────────────────────
 
 @dataclass
 class MemoryEntry:
@@ -97,7 +97,7 @@ class MemoryEntry:
 
 
 class MemoryFile:
-    """Un archivo de recuerdos. Se relee en cada operación, así respeta lo que edites a mano."""
+    """One memory file. It is re-read on every operation, so hand edits are respected."""
 
     def __init__(self, path: Path, prefix: str, label: str, header: str) -> None:
         self.path = path
@@ -125,10 +125,10 @@ class MemoryFile:
         return result
 
     def add(self, text: str) -> Tuple[MemoryEntry, bool]:
-        """Agrega un recuerdo. Devuelve (recuerdo, True) o (el que ya existía, False)."""
+        """Add a memory. Return (memory, True), or (the existing one, False)."""
         clean = " ".join(str(text).split())
         if not clean:
-            raise ValueError("El recuerdo está vacío.")
+            raise ValueError("The memory is empty.")
         if len(clean) > MAX_FACT_CHARS:
             clean = clean[: MAX_FACT_CHARS - 1] + "…"
         existing = self.entries()
@@ -139,7 +139,7 @@ class MemoryFile:
         while lines and not lines[-1].strip():
             lines.pop()
         if not existing and lines:
-            lines.append("")  # línea en blanco entre el encabezado y el primer recuerdo
+            lines.append("")  # blank line between the header and the first memory
         today = dt.date.today().isoformat()
         lines.append(f"- [{today}] {clean}")
         _atomic_write(self.path, "\n".join(lines) + "\n")
@@ -148,7 +148,7 @@ class MemoryFile:
     def remove(self, number: int) -> MemoryEntry:
         entries = self.entries()
         if not 1 <= number <= len(entries):
-            raise ValueError(f"No existe el recuerdo {self.prefix}{number}.")
+            raise ValueError(f"There is no memory {self.prefix}{number}.")
         entry = entries[number - 1]
         lines = self._lines()
         del lines[entry.line]
@@ -157,20 +157,20 @@ class MemoryFile:
 
 
 class Memory:
-    """Recuerdos del proyecto actual (P1, P2…) y globales sobre el usuario (G1, G2…)."""
+    """Memories about the current project (P1, P2…) and global ones about the user (G1, G2…)."""
 
     def __init__(self, root: Path, home: Optional[Path] = None) -> None:
         self.root = root.resolve()
         base = (home or HOME_DIR) / "memory"
         self.project = MemoryFile(
-            base / "projects" / f"{project_key(self.root)}.md", "P", "del proyecto",
-            f"# Memoria de Cobalt · proyecto\n<!-- {self.root} -->\n"
-            "<!-- Un recuerdo por línea (\"- ...\"). Podés editar este archivo a mano. -->",
+            base / "projects" / f"{project_key(self.root)}.md", "P", "project",
+            f"# Cobalt memory · project\n<!-- {self.root} -->\n"
+            "<!-- One memory per line (\"- ...\"). You can edit this file by hand. -->",
         )
         self.global_ = MemoryFile(
             base / "global.md", "G", "global",
-            "# Memoria de Cobalt · global\n"
-            "<!-- Vale para todos tus proyectos. Un recuerdo por línea (\"- ...\"). Podés editarlo a mano. -->",
+            "# Cobalt memory · global\n"
+            "<!-- Valid for all your projects. One memory per line (\"- ...\"). You can edit it by hand. -->",
         )
 
     def file(self, scope: str) -> MemoryFile:
@@ -179,7 +179,7 @@ class Memory:
             return self.project
         if value in ("global", "g", "user", "usuario"):
             return self.global_
-        raise ValueError(f"Alcance desconocido: {scope}. Usá project o global.")
+        raise ValueError(f"Unknown scope: {scope}. Use project or global.")
 
     def remember(self, text: str, scope: str = "project") -> Tuple[MemoryEntry, bool, MemoryFile]:
         target = self.file(scope)
@@ -189,7 +189,7 @@ class Memory:
     def find(self, ident: str) -> Tuple[MemoryFile, int]:
         match = ID_RE.match(ident or "")
         if not match:
-            raise ValueError(f"'{ident}' no es un id válido: usá uno como P1 o G2.")
+            raise ValueError(f"'{ident}' is not a valid id: use one like P1 or G2.")
         target = self.project if match.group(1).upper() == "P" else self.global_
         return target, int(match.group(2))
 
@@ -230,7 +230,7 @@ class Memory:
                 continue
             kept: List[str] = []
             used = 0
-            for entry in reversed(entries):  # si no entran todos, se priorizan los más recientes
+            for entry in reversed(entries):  # if they do not all fit, the newest win
                 item = f"[{entry.id}] {entry.text}"
                 if kept and used + len(item) > budget:
                     break
@@ -245,7 +245,7 @@ class Memory:
         return "\n".join(lines)
 
 
-# ───────────────────────── conversaciones ─────────────────────────
+# ───────────────────────── conversations ─────────────────────────
 
 @dataclass
 class SessionInfo:
@@ -262,11 +262,11 @@ def _title_from(messages: List[Dict[str, Any]]) -> str:
         if message.get("role") == "user":
             text = " ".join(str(message.get("content") or "").split())
             return text if len(text) <= 70 else text[:69] + "…"
-    return "(sin título)"
+    return "(untitled)"
 
 
 class SessionStore:
-    """Guarda cada conversación al terminar cada turno, para poder retomarla."""
+    """Save every conversation after each turn so it can be resumed."""
 
     def __init__(self, root: Path, home: Optional[Path] = None) -> None:
         self.root = root.resolve()
@@ -329,11 +329,11 @@ class SessionStore:
         return result
 
     def load(self, ref: str) -> Dict[str, Any]:
-        """Carga una conversación por id, por número de la lista (1 = la más reciente) o 'last'."""
+        """Load a conversation by id, by its number in the list (1 = most recent) or 'last'."""
         ref = (ref or "").strip()
         sessions = self.list(limit=200)
         if not sessions:
-            raise ValueError("No hay conversaciones guardadas en esta carpeta.")
+            raise ValueError("There are no saved conversations in this folder.")
         if ref in ("", "last", "ultima", "última"):
             chosen = sessions[0].id
         elif ref.isdigit() and 1 <= int(ref) <= len(sessions):
@@ -342,11 +342,11 @@ class SessionStore:
             exact = [s.id for s in sessions if s.id == ref]
             matches = exact or [s.id for s in sessions if s.id.startswith(ref)]
             if not matches:
-                raise ValueError(f"No encontré una conversación '{ref}'. Usá /resume para ver la lista.")
+                raise ValueError(f"No conversation '{ref}' found. Use /resume to see the list.")
             if len(matches) > 1:
-                raise ValueError(f"'{ref}' coincide con varias conversaciones: usá el número que muestra /resume.")
+                raise ValueError(f"'{ref}' matches several conversations: use the number shown by /resume.")
             chosen = matches[0]
         data = self._read(self.dir / f"{chosen}.json")
         if data is None:
-            raise ValueError(f"La conversación {chosen} está dañada o no se puede leer.")
+            raise ValueError(f"Conversation {chosen} is damaged or cannot be read.")
         return data

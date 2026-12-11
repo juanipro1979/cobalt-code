@@ -1,12 +1,12 @@
 echo `# <#` > /dev/null 2>&1
 # ---------------------------------------------------------------------------
-#  Cobalt - instalador universal (el mismo link para todos los sistemas)
+#  Cobalt - universal installer (the same link for every system)
 #
 #    Windows (PowerShell):  irm https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | iex
 #    macOS / Linux / WSL:   curl -fsSL https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | sh
 #
-#  Este archivo es valido a la vez como script de sh y de PowerShell: cada uno
-#  ignora la parte del otro y descarga el instalador que corresponde.
+#  This file is a valid sh script and a valid PowerShell script at the same time:
+#  each one skips the other's part and downloads the matching installer.
 # ---------------------------------------------------------------------------
 set -eu
 COBALT_REPO="${COBALT_REPO:-juanipro1979/cobalt-code}"
@@ -18,7 +18,7 @@ if command -v curl > /dev/null 2>&1; then
 elif command -v wget > /dev/null 2>&1; then
   wget -qO "$cobalt_tmp" "$COBALT_BASE_URL/install.sh"
 else
-  echo "Cobalt: necesito curl o wget para descargar el instalador." >&2
+  echo "Cobalt: curl or wget is needed to download the installer." >&2
   rm -f "$cobalt_tmp"
   exit 1
 fi
@@ -34,7 +34,7 @@ exit $cobalt_status
     $ref = if ($env:COBALT_REF) { $env:COBALT_REF } else { 'main' }
     $base = if ($env:COBALT_BASE_URL) { $env:COBALT_BASE_URL.TrimEnd('/') } else { "https://raw.githubusercontent.com/$repo/$ref" }
     if ($PSVersionTable.PSVersion.Major -ge 6 -and -not $IsWindows) {
-        # PowerShell en macOS o Linux: usa el instalador de sh.
+        # PowerShell on macOS or Linux: use the sh installer.
         sh -c "curl -fsSL '$base/install' | sh"
         return
     }

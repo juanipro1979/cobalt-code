@@ -1,7 +1,7 @@
-"""Primer arranque: crea ~/.cobalt con la configuración, el mcp.json y las skills de ejemplo.
+"""First run: create ~/.cobalt with the configuration, mcp.json and the example skills.
 
-Lo usan tanto `cobalt` al iniciar como los instaladores y el lanzador de npm, así que da igual
-cómo se instaló Cobalt: nunca pisa archivos que ya existen.
+Used by `cobalt` on start, by the installers and by the npm launcher, so it does not matter
+how Cobalt was installed. It never overwrites files that already exist.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ EMPTY_MCP = '{\n  "mcpServers": {}\n}\n'
 
 
 def ensure_home(home: Optional[Path] = None) -> List[Path]:
-    """Crea lo que falte en ~/.cobalt y devuelve la lista de archivos o carpetas creados."""
+    """Create whatever is missing in ~/.cobalt and return the files or folders created."""
     home = home or HOME_DIR
     created: List[Path] = []
     try:
@@ -28,7 +28,7 @@ def ensure_home(home: Optional[Path] = None) -> List[Path]:
         if not env_file.exists() and (RESOURCES / "env.example").is_file():
             shutil.copyfile(RESOURCES / "env.example", env_file)
             if os.name != "nt":
-                env_file.chmod(0o600)  # va a tener API keys
+                env_file.chmod(0o600)  # it will hold API keys
             created.append(env_file)
 
         mcp_file = home / "mcp.json"
@@ -41,7 +41,7 @@ def ensure_home(home: Optional[Path] = None) -> List[Path]:
             shutil.copyfile(RESOURCES / "mcp.example.json", example)
 
         skills_dir = home / "skills"
-        if not skills_dir.exists():  # solo la primera vez: si borrás una skill, no vuelve
+        if not skills_dir.exists():  # first time only: a skill you delete does not come back
             skills_dir.mkdir(parents=True)
             bundled = RESOURCES / "skills"
             if bundled.is_dir():
@@ -50,10 +50,10 @@ def ensure_home(home: Optional[Path] = None) -> List[Path]:
                         shutil.copytree(skill, skills_dir / skill.name)
             created.append(skills_dir)
     except OSError:
-        pass  # sin permisos de escritura: Cobalt igual funciona con variables de entorno
+        pass  # no write permission: Cobalt still works with environment variables
     return created
 
 
 if __name__ == "__main__":
     for path in ensure_home():
-        print(f"creado: {path}")
+        print(f"created: {path}")

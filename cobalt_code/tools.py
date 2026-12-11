@@ -1,4 +1,4 @@
-"""Herramientas reales que el modelo puede invocar mediante tool calling."""
+"""Real tools the model can call through tool calling."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ MAX_GREP_FILES = 20_000
 MAX_SHOWN_OUTPUT_LINES = 120
 
 
-# ───────────────────────── utilidades ─────────────────────────
+# ───────────────────────── helpers ─────────────────────────
 
 def default_shell_name() -> str:
     return "powershell" if os.name == "nt" else "bash"
@@ -77,7 +77,7 @@ def truncate_middle(text: str, limit: int = MAX_TOOL_OUTPUT) -> str:
         return text
     half = limit // 2
     omitted = len(text) - limit
-    return f"{text[:half]}\n\n… [{omitted} caracteres omitidos] …\n\n{text[-half:]}"
+    return f"{text[:half]}\n\n… [{omitted} characters omitted] …\n\n{text[-half:]}"
 
 
 def is_binary_file(path: Path) -> bool:
@@ -89,7 +89,7 @@ def is_binary_file(path: Path) -> bool:
 
 
 def read_text_any(path: Path) -> Tuple[str, str]:
-    """Lee un archivo respetando sus saltos de línea. Devuelve (texto, encoding)."""
+    """Read a file keeping its line endings. Return (text, encoding)."""
     data = path.read_bytes()
     if data.startswith(b"\xef\xbb\xbf"):
         return data[3:].decode("utf-8", errors="replace"), "utf-8-sig"
@@ -117,7 +117,7 @@ _LINE_PREFIX_RE = re.compile(r"^\s*\d+│", re.M)
 
 
 def _strip_line_numbers(text: str) -> str:
-    """Si el modelo copió las líneas con el prefijo 'N│' de read_file, lo quitamos."""
+    """If the model copied lines with the 'N│' prefix from read_file, strip it."""
     lines = [line for line in text.split("\n") if line.strip()]
     if lines and all(_LINE_PREFIX_RE.match(line) for line in lines):
         return _LINE_PREFIX_RE.sub("", text)
@@ -125,8 +125,8 @@ def _strip_line_numbers(text: str) -> str:
 
 
 def _find_loose(original: str, old: str) -> Optional[Tuple[int, int]]:
-    """Busca `old` ignorando espacios al final de cada línea.
-    Devuelve (inicio, fin) en caracteres si hay exactamente una coincidencia."""
+    """Find `old` ignoring trailing whitespace on each line.
+    Return (start, end) in characters when there is exactly one match."""
     old_lines = [line.rstrip() for line in old.replace("\r\n", "\n").strip("\n").split("\n")]
     if not old_lines or not any(old_lines):
         return None
@@ -142,7 +142,7 @@ def _find_loose(original: str, old: str) -> Optional[Tuple[int, int]]:
 
 
 def _closest_hint(original: str, old: str, max_file_lines: int = 3000) -> str:
-    """Busca el bloque más parecido a `old` para ayudar al modelo a corregirse."""
+    """Find the block most similar to `old` to help the model correct itself."""
     original_lines = original.splitlines()
     old_lines = old.replace("\r\n", "\n").strip("\n").split("\n")
     size = max(1, len(old_lines))
@@ -163,8 +163,8 @@ def _closest_hint(original: str, old: str, max_file_lines: int = 3000) -> str:
     end = min(len(original_lines), best_index + size)
     snippet = "\n".join(f"{n + 1:>5}│{original_lines[n]}" for n in range(best_index, end))
     return (
-        f"\nLo más parecido ({best_ratio:.0%}) está en las líneas {best_index + 1}-{end}:\n{snippet}\n"
-        "Copiá el texto exacto (sin el prefijo 'N│') y volvé a intentar."
+        f"\nThe closest match ({best_ratio:.0%}) is at lines {best_index + 1}-{end}:\n{snippet}\n"
+        "Copy the exact text (without the 'N│' prefix) and try again."
     )
 
 
@@ -179,7 +179,7 @@ def _find_bash() -> Optional[str]:
             candidate = Path(base) / "Git" / "bin" / "bash.exe"
             if base and candidate.is_file():
                 return str(candidate)
-        return shutil.which("bash")  # puede ser WSL
+        return shutil.which("bash")  # may be WSL
     return shutil.which("bash") or shutil.which("sh")
 
 
@@ -204,7 +204,7 @@ def _decode(raw: bytes) -> str:
         return raw.decode(_FALLBACK_ENCODING, errors="replace")
 
 
-# ───────────────────────── esquemas para el modelo ─────────────────────────
+# ───────────────────────── schemas for the model ─────────────────────────
 
 def build_tool_schemas() -> List[Dict[str, Any]]:
     shell = default_shell_name()
@@ -299,7 +299,7 @@ def build_tool_schemas() -> List[Dict[str, Any]]:
     ]
 
 
-# ───────────────────────── estado de la sesión ─────────────────────────
+# ───────────────────────── session state ─────────────────────────
 
 @dataclass
 class SessionState:
@@ -321,14 +321,14 @@ class ToolError(Exception):
 
 @dataclass
 class ExternalTool:
-    """Herramienta que no es de Cobalt (MCP o skills): esquema para el modelo + función que la ejecuta."""
+    """A tool that is not Cobalt's own (MCP or skills): schema for the model + the function that runs it."""
 
     schema: Dict[str, Any]
     handler: Callable[[Dict[str, Any]], str]
 
 
 def kill_process_tree(process: subprocess.Popen) -> None:
-    """Mata un proceso y todos sus hijos."""
+    """Kill a process and all its children."""
     if process.poll() is not None:
         return
     try:
@@ -346,7 +346,7 @@ def kill_process_tree(process: subprocess.Popen) -> None:
             pass
 
 
-# ───────────────────────── caja de herramientas ─────────────────────────
+# ───────────────────────── toolbox ─────────────────────────
 
 class Toolbox:
     def __init__(
@@ -374,7 +374,7 @@ class Toolbox:
         }
         self._external: Dict[str, ExternalTool] = {}
 
-    # ───────────── API para el agente ─────────────
+    # ───────────── API for the agent ─────────────
 
     @property
     def names(self) -> Set[str]:
@@ -384,7 +384,7 @@ class Toolbox:
         return self._schemas + [tool.schema for tool in self._external.values()]
 
     def set_external_tools(self, tools: Dict[str, ExternalTool]) -> None:
-        """Reemplaza las herramientas externas (MCP, skills). Nunca pisan a las propias."""
+        """Replace the external tools (MCP, skills). They never override the built-in ones."""
         self._external = {name: tool for name, tool in tools.items() if name not in self._handlers}
 
     def execute(self, name: str, arguments: Optional[Dict[str, Any]]) -> str:
@@ -393,41 +393,41 @@ class Toolbox:
             return self._execute_external(name, arguments)
         if handler is None:
             self.ui.tool_call(name or "?")
-            self.ui.tool_result("herramienta desconocida", ok=False)
+            self.ui.tool_result("unknown tool", ok=False)
             available = ", ".join(sorted(self.names))
-            return f"Error: herramienta desconocida '{name}'. Disponibles: {available}."
+            return f"Error: unknown tool '{name}'. Available: {available}."
         if arguments is None:
             self.ui.tool_call(name)
-            self.ui.tool_result("argumentos con JSON inválido", ok=False)
-            return "Error: los argumentos no eran JSON válido. Volvé a llamar la herramienta con un objeto JSON."
+            self.ui.tool_result("arguments are not valid JSON", ok=False)
+            return "Error: the arguments were not valid JSON. Call the tool again with a JSON object."
         params = self._params[name]
         clean = {k: v for k, v in arguments.items() if k in params["properties"]}
         missing = [r for r in params.get("required", []) if r not in clean]
         if missing:
             self.ui.tool_call(name)
-            self.ui.tool_result(f"faltan argumentos: {', '.join(missing)}", ok=False)
-            return f"Error: faltan argumentos requeridos para {name}: {', '.join(missing)}."
+            self.ui.tool_result(f"missing arguments: {', '.join(missing)}", ok=False)
+            return f"Error: missing required arguments for {name}: {', '.join(missing)}."
         try:
             return truncate_middle(handler(**clean))
         except KeyboardInterrupt:
             raise
         except ToolError as error:
             return self._fail(str(error))
-        except Exception as error:  # nunca tumbar la sesión por una herramienta
+        except Exception as error:  # a tool must never crash the session
             return self._fail(f"{type(error).__name__}: {error}")
 
     def _execute_external(self, name: str, arguments: Optional[Dict[str, Any]]) -> str:
         tool = self._external[name]
         if arguments is None:
             self.ui.tool_call(name)
-            self.ui.tool_result("argumentos con JSON inválido", ok=False)
-            return "Error: los argumentos no eran JSON válido. Volvé a llamar la herramienta con un objeto JSON."
+            self.ui.tool_result("arguments are not valid JSON", ok=False)
+            return "Error: the arguments were not valid JSON. Call the tool again with a JSON object."
         required = tool.schema["function"].get("parameters", {}).get("required", []) or []
         missing = [r for r in required if r not in arguments]
         if missing:
             self.ui.tool_call(name)
-            self.ui.tool_result(f"faltan argumentos: {', '.join(missing)}", ok=False)
-            return f"Error: faltan argumentos requeridos para {name}: {', '.join(missing)}."
+            self.ui.tool_result(f"missing arguments: {', '.join(missing)}", ok=False)
+            return f"Error: missing required arguments for {name}: {', '.join(missing)}."
         try:
             return truncate_middle(tool.handler(arguments))
         except KeyboardInterrupt:
@@ -449,17 +449,17 @@ class Toolbox:
         if previous is None:
             if path.exists():
                 path.unlink()
-            return f"Eliminé {rel} (lo había creado Cobalt)."
+            return f"Deleted {rel} (Cobalt had created it)."
         write_text_any(path, previous, encoding)
-        return f"Restauré {rel} a su versión anterior."
+        return f"Restored {rel} to its previous version."
 
     def run_user_command(self, command: str) -> str:
-        """Comando escrito por el usuario con `!`: se ejecuta sin pedir confirmación."""
+        """Command typed by the user with `!`: it runs without asking for confirmation."""
         shell_name, argv = self._shell_argv(command, "auto")
         self.ui.command_header(command, ".", shell_name)
         return self._exec(argv, self.root, self.command_timeout, command, shell_name)
 
-    # ───────────── helpers internos ─────────────
+    # ───────────── internal helpers ─────────────
 
     def _resolve(self, path: Any) -> Path:
         candidate = Path(os.path.expanduser(str(path or ".").strip() or "."))
@@ -489,14 +489,14 @@ class Toolbox:
     def _approve(self, question: str, target: Optional[Path] = None) -> Tuple[bool, str]:
         outside = target is not None and not self._inside(target)
         if outside:
-            self.ui.warn(f"Ojo: {target} está fuera de la carpeta del proyecto.")
+            self.ui.warn(f"Careful: {target} is outside the project folder.")
         if self.state.auto_approve and not outside:
-            self.ui.note("aprobado automáticamente (modo auto)")
+            self.ui.note("approved automatically (auto mode)")
             return True, ""
         decision, feedback = self.ui.ask_approval(question)
         if decision == "auto":
             self.state.auto_approve = True
-            self.ui.note("Modo auto activado: no vuelvo a preguntar en esta sesión (/auto para desactivarlo).")
+            self.ui.note("Auto mode on: I will not ask again this session (/auto turns it off).")
             return True, ""
         if decision == "yes":
             return True, ""
@@ -507,9 +507,9 @@ class Toolbox:
 
     @staticmethod
     def _rejected_message(feedback: str) -> str:
-        message = "El usuario rechazó esta acción; no se aplicó nada."
+        message = "The user rejected this action; nothing was applied."
         if feedback:
-            message += f" Indicaciones del usuario: {feedback}"
+            message += f" User feedback: {feedback}"
         return message
 
     # ───────────── list_dir ─────────────
@@ -520,10 +520,10 @@ class Toolbox:
         rel = self._rel(base)
         self.ui.tool_call("list_dir", f"{rel}, depth={depth_value}")
         if not base.exists():
-            return self._fail(f"{rel} no existe.")
+            return self._fail(f"{rel} does not exist.")
         if base.is_file():
-            self.ui.tool_result("es un archivo")
-            return f"{rel} es un archivo ({human_size(base.stat().st_size)}). Usá read_file para leerlo."
+            self.ui.tool_result("it is a file")
+            return f"{rel} is a file ({human_size(base.stat().st_size)}). Use read_file to read it."
 
         lines = [f"{rel}/"]
         counter = {"entries": 0, "truncated": False}
@@ -532,7 +532,7 @@ class Toolbox:
             try:
                 entries = [e for e in directory.iterdir() if e.name not in IGNORED_DIRS]
             except OSError:
-                lines.append(prefix + "└── [sin permiso de lectura]")
+                lines.append(prefix + "└── [no read permission]")
                 return
             entries.sort(key=lambda e: (not e.is_dir(), e.name.lower()))
             for index, entry in enumerate(entries):
@@ -549,7 +549,7 @@ class Toolbox:
                     else:
                         try:
                             inner = sum(1 for e in entry.iterdir() if e.name not in IGNORED_DIRS)
-                            lines.append(f"{prefix}{branch}{entry.name}/ ({inner} elementos)")
+                            lines.append(f"{prefix}{branch}{entry.name}/ ({inner} items)")
                         except OSError:
                             lines.append(f"{prefix}{branch}{entry.name}/")
                 else:
@@ -561,8 +561,8 @@ class Toolbox:
 
         walk(base, "", 1)
         if counter["truncated"]:
-            lines.append(f"… listado cortado en {MAX_LIST_ENTRIES} entradas; usá una ruta más específica.")
-        self.ui.tool_result(plural(counter["entries"], "entrada"))
+            lines.append(f"… listing cut at {MAX_LIST_ENTRIES} entries; use a more specific path.")
+        self.ui.tool_result(plural(counter["entries"], "entry", "entries"))
         return "\n".join(lines)
 
     # ───────────── read_file ─────────────
@@ -574,35 +574,35 @@ class Toolbox:
         end_requested = to_int(end_line, 0) or None
         if not target.exists():
             self.ui.tool_call("read_file", rel)
-            return self._fail(f"{rel} no existe.")
+            return self._fail(f"{rel} does not exist.")
         if target.is_dir():
             self.ui.tool_call("read_file", rel)
-            return self._fail(f"{rel} es una carpeta; usá list_dir.")
+            return self._fail(f"{rel} is a folder; use list_dir.")
         if is_binary_file(target):
             self.ui.tool_call("read_file", rel)
-            return self._fail(f"{rel} parece un archivo binario ({human_size(target.stat().st_size)}).")
+            return self._fail(f"{rel} looks like a binary file ({human_size(target.stat().st_size)}).")
 
         text, _ = read_text_any(target)
         lines = text.splitlines()
         total = len(lines)
         end = end_requested if end_requested is not None else start + DEFAULT_READ_LINES - 1
         end = min(end, total, start + MAX_READ_LINES - 1)
-        self.ui.tool_call("read_file", f"{rel}, líneas {start}-{max(start, end)}")
+        self.ui.tool_call("read_file", f"{rel}, lines {start}-{max(start, end)}")
         if total == 0:
-            self.ui.tool_result("archivo vacío")
-            return f"{rel} está vacío."
+            self.ui.tool_result("empty file")
+            return f"{rel} is empty."
         if start > total:
-            return self._fail(f"start_line={start} supera el total de líneas ({total}).")
+            return self._fail(f"start_line={start} is past the end of the file ({total} lines).")
 
         width = len(str(end))
         numbered = []
         for number, line in enumerate(lines[start - 1:end], start):
             if len(line) > MAX_LINE_CHARS:
-                line = line[:MAX_LINE_CHARS] + " … [línea cortada]"
+                line = line[:MAX_LINE_CHARS] + " … [line cut]"
             numbered.append(f"{number:>{width}}│{line}")
-        header = f"{rel} · líneas {start}-{end} de {total}"
-        footer = f"\n… quedan {total - end} líneas (usá start_line={end + 1})." if end < total else ""
-        self.ui.tool_result(plural(end - start + 1, "línea leída", "líneas leídas"))
+        header = f"{rel} · lines {start}-{end} of {total}"
+        footer = f"\n… {total - end} more lines (use start_line={end + 1})." if end < total else ""
+        self.ui.tool_result(plural(end - start + 1, "line read", "lines read"))
         return header + "\n" + "\n".join(numbered) + footer
 
     # ───────────── edit_file ─────────────
@@ -612,16 +612,16 @@ class Toolbox:
         rel = self._rel(target)
         self.ui.tool_call("edit_file", rel)
         if not target.exists():
-            return self._fail(f"{rel} no existe. Para crear archivos usá write_file.")
+            return self._fail(f"{rel} does not exist. Use write_file to create files.")
         if target.is_dir():
-            return self._fail(f"{rel} es una carpeta.")
+            return self._fail(f"{rel} is a folder.")
 
         original, encoding = read_text_any(target)
         crlf = "\r\n" in original
         old = str(old_text if old_text is not None else "")
         new = str(new_text if new_text is not None else "")
         if not old:
-            return self._fail("old_text está vacío. Para crear o reemplazar un archivo entero usá write_file.")
+            return self._fail("old_text is empty. Use write_file to create or replace a whole file.")
         if crlf:
             old, new = _to_crlf(old), _to_crlf(new)
 
@@ -637,8 +637,8 @@ class Toolbox:
             span = _find_loose(original, old)
             if span is None:
                 return self._fail(
-                    f"No encontré old_text en {rel}. Tiene que coincidir exactamente "
-                    "(espacios, tabs e indentación incluidos)." + _closest_hint(original, old)
+                    f"old_text was not found in {rel}. It must match exactly "
+                    "(spaces, tabs and indentation included)." + _closest_hint(original, old)
                 )
             start, end = span
             replacement = new.rstrip("\r\n")
@@ -648,26 +648,26 @@ class Toolbox:
             replacements = 1
         elif count > 1 and not replace_every:
             return self._fail(
-                f"old_text aparece {count} veces en {rel}. Agregá líneas de contexto para que sea único "
-                "o usá replace_all=true."
+                f"old_text appears {count} times in {rel}. Add surrounding lines to make it unique "
+                "or use replace_all=true."
             )
         else:
             updated = original.replace(old, new) if replace_every else original.replace(old, new, 1)
             replacements = count if replace_every else 1
 
         if updated == original:
-            return self._fail("old_text y new_text son iguales: no hay nada que cambiar.")
+            return self._fail("old_text and new_text are the same: nothing to change.")
 
         added, removed = self.ui.show_diff(rel, original, updated)
-        approved, feedback = self._approve("¿Aplicar este cambio?", target)
+        approved, feedback = self._approve("Apply this change?", target)
         if not approved:
-            self.ui.tool_result("rechazado por el usuario", ok=False)
+            self.ui.tool_result("rejected by the user", ok=False)
             return self._rejected_message(feedback)
 
         self.state.undo_stack.append((target, original, encoding))
         write_text_any(target, updated, encoding)
-        self.ui.tool_result(f"guardado · +{added} -{removed}")
-        return f"OK: {rel} editado ({plural(replacements, 'reemplazo')}, +{added} -{removed} líneas)."
+        self.ui.tool_result(f"saved · +{added} -{removed}")
+        return f"OK: {rel} edited ({plural(replacements, 'replacement')}, +{added} -{removed} lines)."
 
     # ───────────── write_file ─────────────
 
@@ -677,39 +677,39 @@ class Toolbox:
         text = content if isinstance(content, str) else str(content if content is not None else "")
         self.ui.tool_call("write_file", rel)
         if target.exists() and target.is_dir():
-            return self._fail(f"{rel} es una carpeta.")
+            return self._fail(f"{rel} is a folder.")
 
         previous: Optional[str] = None
         encoding = "utf-8"
         if target.exists():
             if not to_bool(overwrite):
                 return self._fail(
-                    f"{rel} ya existe. Usá edit_file para modificarlo, o write_file con overwrite=true "
-                    "para reemplazarlo entero."
+                    f"{rel} already exists. Use edit_file to change it, or write_file with overwrite=true "
+                    "to replace it entirely."
                 )
             previous, encoding = read_text_any(target)
             if "\r\n" in previous:
                 text = _to_crlf(text)
             if previous == text:
-                self.ui.tool_result("sin cambios")
-                return f"OK: {rel} ya tenía exactamente ese contenido."
+                self.ui.tool_result("no changes")
+                return f"OK: {rel} already had exactly that content."
             self.ui.show_diff(rel, previous, text)
-            question = "¿Sobrescribir el archivo?"
+            question = "Overwrite the file?"
         else:
             self.ui.show_new_file(rel, text)
-            question = "¿Crear el archivo?"
+            question = "Create the file?"
 
         approved, feedback = self._approve(question, target)
         if not approved:
-            self.ui.tool_result("rechazado por el usuario", ok=False)
+            self.ui.tool_result("rejected by the user", ok=False)
             return self._rejected_message(feedback)
 
         self.state.undo_stack.append((target, previous, encoding))
         write_text_any(target, text, encoding)
         line_count = len(text.splitlines())
-        verb = "sobrescrito" if previous is not None else "creado"
-        self.ui.tool_result(f"{verb} · {plural(line_count, 'línea')}")
-        return f"OK: {rel} {verb} ({plural(line_count, 'línea')})."
+        verb = "overwritten" if previous is not None else "created"
+        self.ui.tool_result(f"{verb} · {plural(line_count, 'line')}")
+        return f"OK: {rel} {verb} ({plural(line_count, 'line')})."
 
     # ───────────── run_command ─────────────
 
@@ -720,7 +720,7 @@ class Toolbox:
         if choice in ("powershell", "pwsh"):
             exe = shutil.which("pwsh") or shutil.which("powershell")
             if not exe:
-                raise ToolError("No se encontró PowerShell en este sistema.")
+                raise ToolError("PowerShell was not found on this system.")
             script = (
                 "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
                 "$OutputEncoding=[System.Text.Encoding]::UTF8; "
@@ -733,29 +733,29 @@ class Toolbox:
         if choice in ("bash", "sh"):
             exe = _find_bash() if choice == "bash" else shutil.which("sh")
             if not exe:
-                raise ToolError("No se encontró bash. En Windows instalá Git for Windows o usá shell='powershell'.")
+                raise ToolError("bash was not found. On Windows install Git for Windows or use shell='powershell'.")
             return "bash", [exe, "-c", command]
         if choice == "cmd":
             if os.name != "nt":
-                raise ToolError("cmd solo existe en Windows; usá shell='bash'.")
+                raise ToolError("cmd only exists on Windows; use shell='bash'.")
             return "cmd", ["cmd.exe", "/d", "/s", "/c", command]
-        raise ToolError(f"Shell desconocido: {shell}. Opciones: auto, powershell, bash, cmd.")
+        raise ToolError(f"Unknown shell: {shell}. Options: auto, powershell, bash, cmd.")
 
     def run_command(self, command: Any, cwd: Any = ".", timeout: Any = None, shell: Any = "auto") -> str:
         command_text = str(command or "").strip()
         if not command_text:
             self.ui.tool_call("run_command")
-            return self._fail("El comando está vacío.")
+            return self._fail("The command is empty.")
         workdir = self._resolve(cwd)
         limit = max(1, min(to_int(timeout, self.command_timeout), 1800))
         self.ui.tool_call("run_command", f"{shell or 'auto'} · {self._rel(workdir)}")
         shell_name, argv = self._shell_argv(command_text, shell)
         if not workdir.is_dir():
-            return self._fail(f"La carpeta {self._rel(workdir)} no existe.")
+            return self._fail(f"The folder {self._rel(workdir)} does not exist.")
         self.ui.command_header(command_text, self._rel(workdir), shell_name)
-        approved, feedback = self._approve("¿Ejecutar este comando?", workdir)
+        approved, feedback = self._approve("Run this command?", workdir)
         if not approved:
-            self.ui.tool_result("rechazado por el usuario", ok=False)
+            self.ui.tool_result("rejected by the user", ok=False)
             return self._rejected_message(feedback)
         return self._exec(argv, workdir, limit, command_text, shell_name)
 
@@ -765,7 +765,7 @@ class Toolbox:
 
     def _child_env(self) -> Dict[str, str]:
         env = os.environ.copy()
-        for key in self.secret_env_keys:  # no exponer las API keys de Cobalt a los comandos
+        for key in self.secret_env_keys:  # never expose Cobalt's API keys to commands
             env.pop(key, None)
         env.setdefault("PYTHONIOENCODING", "utf-8")
         env.setdefault("PYTHONUNBUFFERED", "1")
@@ -784,7 +784,7 @@ class Toolbox:
                 stderr=subprocess.PIPE, env=self._child_env(), **popen_kwargs,
             )
         except OSError as error:
-            return self._fail(f"No pude iniciar {argv[0]}: {error}")
+            return self._fail(f"Could not start {argv[0]}: {error}")
 
         lines: "queue.Queue[Tuple[bool, Optional[str]]]" = queue.Queue()
 
@@ -821,7 +821,7 @@ class Toolbox:
                 if shown < MAX_SHOWN_OUTPUT_LINES:
                     self.ui.command_line(line, is_err)
                 elif shown == MAX_SHOWN_OUTPUT_LINES:
-                    self.ui.note("  … (hay más salida; el modelo la recibe completa)")
+                    self.ui.note("  … (more output; the model gets all of it)")
                 shown += 1
         except KeyboardInterrupt:
             interrupted = True
@@ -832,7 +832,7 @@ class Toolbox:
         except subprocess.TimeoutExpired:
             self._kill(process)
             code = None
-        # Recoger lo que haya quedado en la cola tras matar el proceso.
+        # Collect whatever is left in the queue after killing the process.
         while True:
             try:
                 is_err, line = lines.get_nowait()
@@ -848,10 +848,10 @@ class Toolbox:
 
         parts = [f"$ {command}", f"shell: {shell_name} · exit code: {code} · {elapsed:.1f}s"]
         if timed_out:
-            parts.append(f"AVISO: el comando se cortó por timeout a los {limit}s.")
+            parts.append(f"WARNING: the command was stopped by the {limit}s timeout.")
         if interrupted:
-            parts.append("AVISO: el usuario interrumpió el comando (Ctrl+C).")
-        parts.append("--- stdout ---\n" + ("\n".join(stdout_lines) or "(vacío)"))
+            parts.append("WARNING: the user interrupted the command (Ctrl+C).")
+        parts.append("--- stdout ---\n" + ("\n".join(stdout_lines) or "(empty)"))
         if stderr_lines:
             parts.append("--- stderr ---\n" + "\n".join(stderr_lines))
         return truncate_middle("\n".join(parts))
@@ -884,17 +884,17 @@ class Toolbox:
         base = self._resolve(path)
         rel = self._rel(base)
         limit = max(1, min(to_int(max_results, 100), 500))
-        detail = f'"{pattern_text}" en {rel}' + (f", {include}" if include else "")
+        detail = f'"{pattern_text}" in {rel}' + (f", {include}" if include else "")
         self.ui.tool_call("grep_search", detail)
         if not pattern_text:
-            return self._fail("El patrón está vacío.")
+            return self._fail("The pattern is empty.")
         if not base.exists():
-            return self._fail(f"{rel} no existe.")
+            return self._fail(f"{rel} does not exist.")
         flags = 0 if to_bool(case_sensitive) else re.IGNORECASE
         try:
             regex = re.compile(pattern_text if to_bool(is_regex) else re.escape(pattern_text), flags)
         except re.error as error:
-            return self._fail(f"Regex inválida: {error}")
+            return self._fail(f"Invalid regex: {error}")
         globs = [g.strip() for g in str(include).split(",") if g.strip()] if include else []
 
         results: List[str] = []
@@ -925,9 +925,9 @@ class Toolbox:
                 break
 
         if not results:
-            self.ui.tool_result(f"sin coincidencias ({scanned} archivos revisados)")
-            return f"Sin coincidencias para {pattern_text!r} ({scanned} archivos revisados)."
-        self.ui.tool_result(f"{plural(len(results), 'coincidencia')} en {plural(matched_files, 'archivo')}")
-        summary = f"{plural(len(results), 'coincidencia')} en {plural(matched_files, 'archivo')} ({scanned} revisados):"
-        tail = f"\n… se alcanzó el límite de {limit} resultados; refiná la búsqueda." if len(results) >= limit else ""
+            self.ui.tool_result(f"no matches ({scanned} files searched)")
+            return f"No matches for {pattern_text!r} ({scanned} files searched)."
+        self.ui.tool_result(f"{plural(len(results), 'match', 'matches')} in {plural(matched_files, 'file')}")
+        summary = f"{plural(len(results), 'match', 'matches')} in {plural(matched_files, 'file')} ({scanned} searched):"
+        tail = f"\n… reached the limit of {limit} results; refine the search." if len(results) >= limit else ""
         return summary + "\n" + "\n".join(results) + tail
