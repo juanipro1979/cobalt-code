@@ -6,7 +6,7 @@ import json
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import httpx
 from dotenv import load_dotenv
@@ -129,16 +129,56 @@ def secret_like(names: Iterable[str]) -> Set[str]:
     return {n for n in names if any(m in n.upper() for m in markers)}
 
 
-# ───────────────────────── saved choice (/model, /provider) ─────────────────────────
+# ───────────────────────── reasoning effort ─────────────────────────
 
-def load_saved_choice() -> Tuple[str, str]:
-    """Provider and model picked last time with /model or /provider ("" when there is none)."""
+EFFORT_LEVELS = ("auto", "none", "low", "medium", "high", "xhigh")
+EFFORT_DESCRIPTIONS = {
+    "auto": "the model's own default",
+    "none": "no extra thinking · fastest, fewest tokens",
+    "low": "a little thinking",
+    "medium": "balanced",
+    "high": "thinks hard · slower, more tokens",
+    "xhigh": "maximum thinking · only some models (falls back to high)",
+}
+EFFORT_ALIASES = {
+    "default": "auto", "off": "none", "0": "none", "min": "low", "minimal": "low",
+    "med": "medium", "mid": "medium", "max": "xhigh", "maximum": "xhigh", "extra": "xhigh",
+    # Spanish
+    "ninguno": "none", "apagado": "none", "bajo": "low", "medio": "medium", "alto": "high", "maximo": "xhigh",
+    "máximo": "xhigh",
+}
+
+
+def normalize_effort(value: str) -> str:
+    key = (value or "").strip().lower()
+    key = EFFORT_ALIASES.get(key, key)
+    if key not in EFFORT_LEVELS:
+        raise ConfigError(f"Unknown effort: '{value}'. Options: {', '.join(EFFORT_LEVELS)}")
+    return key
+
+
+# ───────────────────────── saved choice (/model, /provider, /effort) ─────────────────────────
+
+def _load_state() -> Dict[str, Any]:
     try:
         data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return "", ""
-    if not isinstance(data, dict):
-        return "", ""
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _update_state(**values: str) -> None:
+    data = _load_state()
+    data.update(values)
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, STATE_FILE)
+
+
+def load_saved_choice() -> Tuple[str, str]:
+    """Provider and model picked last time with /model or /provider ("" when there is none)."""
+    data = _load_state()
     provider = str(data.get("provider") or "").strip().lower()
     model = str(data.get("model") or "").strip()
     if provider not in PROVIDERS:
@@ -148,17 +188,30 @@ def load_saved_choice() -> Tuple[str, str]:
 
 def save_choice(provider: str, model: str) -> None:
     """Remember the provider and model as the default for the next sessions."""
+    _update_state(provider=provider, model=model)
+
+
+def load_saved_effort() -> str:
+    """Effort picked last time with /effort ("auto" when there is none or it is invalid)."""
     try:
-        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            data = {}
-    except (OSError, ValueError):
-        data = {}
-    data.update({"provider": provider, "model": model})
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temporary = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
-    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, STATE_FILE)
+        return normalize_effort(str(_load_state().get("effort") or "auto"))
+    except ConfigError:
+        return "auto"
+
+
+def save_effort(effort: str) -> None:
+    _update_state(effort=effort)
+
+
+def effort_from_env() -> str:
+    """COBALT_EFFORT from the .env, or the effort picked last time with /effort."""
+    configured = env_str("COBALT_EFFORT")
+    if configured:
+        try:
+            return normalize_effort(configured)
+        except ConfigError as error:
+            raise ConfigError(f"COBALT_EFFORT in your .env: {error}") from error
+    return load_saved_effort()
 
 
 def env_model_override(provider: str) -> str:
@@ -272,6 +325,7 @@ class Settings:
     command_timeout: int = 120
     max_steps: int = 40
     auto_approve: bool = False
+    effort: str = "auto"
     context_chars: int = 200_000
     env_files: List[Path] = field(default_factory=list)
     injected_secrets: Set[str] = field(default_factory=set)
@@ -285,6 +339,7 @@ class Settings:
         env_files: Optional[List[Path]] = None,
         injected_secrets: Optional[Iterable[str]] = None,
         max_steps: Optional[int] = None,
+        effort: Optional[str] = None,
     ) -> "Settings":
         host = ollama_host_from_env()
         chosen = normalize_provider(provider) if provider else detect_provider(host)
@@ -297,6 +352,7 @@ class Settings:
             command_timeout=max(1, env_int("COBALT_COMMAND_TIMEOUT", 120)),
             max_steps=max(1, max_steps or env_int("COBALT_MAX_STEPS", 40)),
             auto_approve=auto_approve or env_bool("COBALT_AUTO_APPROVE", False),
+            effort=normalize_effort(effort) if effort else effort_from_env(),
             env_files=list(env_files or []),
             injected_secrets=set(injected_secrets or ()),
         )

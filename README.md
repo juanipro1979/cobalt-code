@@ -66,6 +66,7 @@ Every option is explained in [`env.example`](cobalt_code/resources/env.example),
 ```ini
 COBALT_PROVIDER=                  # empty = auto · ollama | openai | groq | gemini | openrouter | deepseek | custom
 COBALT_MODEL=                     # empty = the one you picked with /model, or the recommended one
+COBALT_EFFORT=                    # empty = the one you picked with /effort · auto | none | low | medium | high | xhigh
 OLLAMA_HOST=http://localhost:11434
 GROQ_API_KEY=gsk_...
 GEMINI_API_KEY=...
@@ -100,6 +101,7 @@ cobalt -p "explain this project"         # answer and exit (non-interactive)
 cobalt -c                                # resume the latest conversation in this folder
 cobalt --resume                          # pick a saved conversation
 cobalt --provider groq -m llama-3.3-70b-versatile
+cobalt --effort high                     # think harder (auto, none, low, medium, high, xhigh)
 cobalt -y                                # approve everything automatically (careful)
 cobalt -C path/to/project
 ```
@@ -123,6 +125,24 @@ Type `/model` (or `/models`) and a list of every model your provider offers open
 - `/provider` opens the same kind of list for providers, then the model list of the provider you chose.
 - `/model <name>` and `/provider <name> [model]` still work if you prefer typing.
 
+### Picking the effort
+
+Type `/effort` to choose how hard the model thinks before it answers:
+
+| Level | What it does |
+| --- | --- |
+| `auto` | Sends nothing: the model uses its own default (the default) |
+| `none` | No extra thinking: fastest and cheapest |
+| `low` / `medium` / `high` | More thinking: better on hard tasks, but slower and more tokens |
+| `xhigh` | Maximum thinking, only on some models (others get `high`) |
+
+- `/effort high` sets it directly, and `cobalt --effort high` sets it for one run.
+- The level you pick is saved for your next sessions, and the bottom bar shows the current one.
+- Cobalt sends it the way each provider expects: `reasoning_effort` for OpenAI, Gemini, Groq and DeepSeek,
+  `reasoning` for OpenRouter, and `think` for Ollama.
+- If a model does not support the level you chose, Cobalt tries the closest one (or the model's default)
+  and tells you once. Models that cannot think at all simply ignore it.
+
 ### Commands inside a session
 
 | Command | What it does |
@@ -131,6 +151,7 @@ Type `/model` (or `/models`) and a list of every model your provider offers open
 | `/model [name]` | Pick a model from the list, or set one by name |
 | `/models [filter \| all]` | Same picker, pre-filtered; `all` also shows non-chat models |
 | `/provider [name] [model]` | Pick a provider (then a model) without losing the conversation |
+| `/effort [level]` | Pick how hard the model thinks: `auto`, `none`, `low`, `medium`, `high`, `xhigh` |
 | `/memory` | Show the memory; `/memory add <text>`, `/memory global <text>`, `/memory forget P1` |
 | `/resume [n\|id]` | Pick a saved conversation from a list, or resume one by number or id |
 | `/skills [reload]` | List (or reload) the installed skills |
@@ -266,13 +287,13 @@ cobalt_code/
 ├── cli.py         # cobalt command: arguments, interactive prompt, /commands
 ├── agent.py       # model ↔ tools loop and system prompt
 ├── llm.py         # native Ollama + OpenAI-compatible clients (streaming and tool calls)
-├── picker.py      # interactive list picker for /model, /provider and /resume
+├── picker.py      # interactive list picker for /model, /provider, /effort and /resume
 ├── tools.py       # list_dir, read_file, edit_file, write_file, run_command, grep_search
 ├── mcp.py         # MCP client: stdio, Streamable HTTP and SSE
 ├── skills.py      # skill loading (SKILL.md) and use_skill
 ├── memory.py      # memory and saved conversations
 ├── firstrun.py    # creates ~/.cobalt the first time
 ├── ui.py          # blue theme, banner, markdown, diffs, spinner and confirmations
-├── config.py      # .env, providers, settings and the saved /model choice
+├── config.py      # .env, providers, settings, effort levels and the saved /model and /effort choices
 └── resources/     # env.example, mcp.example.json and example skills (copied to ~/.cobalt)
 ```
