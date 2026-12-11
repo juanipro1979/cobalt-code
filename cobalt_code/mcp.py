@@ -1,14 +1,14 @@
-"""Cliente MCP (Model Context Protocol): conecta Cobalt a servidores externos de herramientas.
+"""MCP (Model Context Protocol) client: connects Cobalt to external tool servers.
 
-Transportes soportados:
-- stdio: Cobalt lanza el servidor como proceso y habla JSON-RPC por stdin/stdout.
-- http:  Streamable HTTP (POST con respuesta JSON o SSE).
-- sse:   transporte HTTP+SSE clásico (GET de eventos + POST de mensajes).
+Supported transports:
+- stdio: Cobalt starts the server as a process and speaks JSON-RPC over stdin/stdout.
+- http:  Streamable HTTP (POST with a JSON or SSE response).
+- sse:   classic HTTP+SSE transport (GET for events + POST for messages).
 
-Configuración (mismo formato que Claude Desktop / Claude Code):
-- ~/.cobalt/mcp.json              servidores globales
-- <proyecto>/.mcp.json             servidores del proyecto (piden confianza la primera vez)
-- <proyecto>/.cobalt/mcp.json      ídem
+Configuration (same format as Claude Desktop / Claude Code):
+- ~/.cobalt/mcp.json              global servers
+- <project>/.mcp.json             project servers (you are asked to trust them the first time)
+- <project>/.cobalt/mcp.json      same
 """
 
 from __future__ import annotations
@@ -44,29 +44,29 @@ DEFAULT_TOOL_TIMEOUT = 120.0
 MAX_TOOL_PAGES = 20
 MAX_INSTRUCTIONS_CHARS = 2_000
 
-STATUS_PENDING = "pendiente"
-STATUS_CONNECTING = "conectando"
-STATUS_CONNECTED = "conectado"
+STATUS_PENDING = "pending"
+STATUS_CONNECTING = "connecting"
+STATUS_CONNECTED = "connected"
 STATUS_FAILED = "error"
-STATUS_CLOSED = "cerrado"
+STATUS_CLOSED = "closed"
 
 
 class MCPError(Exception):
-    """Error de comunicación con un servidor MCP."""
+    """Communication error with an MCP server."""
 
 
 class _MethodNotFound(Exception):
     pass
 
 
-# ───────────────────────── utilidades ─────────────────────────
+# ───────────────────────── helpers ─────────────────────────
 
 _ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 _SAFE_RE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 def expand_env(value: Any) -> Any:
-    """Reemplaza ${VAR} y ${VAR:-defecto} por variables de entorno."""
+    """Replace ${VAR} and ${VAR:-default} with environment variables."""
     if isinstance(value, str):
         return _ENV_RE.sub(lambda m: os.environ.get(m.group(1)) or (m.group(2) or ""), value)
     if isinstance(value, list):
@@ -81,7 +81,7 @@ def _safe(text: str) -> str:
 
 
 def exposed_tool_name(server: str, tool: str) -> str:
-    """Nombre que ve el modelo: mcp__<servidor>__<herramienta> (máximo 64 caracteres)."""
+    """Name the model sees: mcp__<server>__<tool> (64 characters at most)."""
     name = f"mcp__{_safe(server)}__{_safe(tool)}"
     if len(name) <= 64:
         return name
@@ -90,7 +90,7 @@ def exposed_tool_name(server: str, tool: str) -> str:
 
 
 def sanitize_schema(schema: Any, strict: bool = False) -> Dict[str, Any]:
-    """Limpia el inputSchema de MCP para que lo acepten todos los proveedores."""
+    """Clean an MCP inputSchema so every provider accepts it."""
     drop = {"$schema", "$id", "$comment"}
     if strict:
         drop |= {"additionalProperties"}
@@ -111,7 +111,7 @@ def sanitize_schema(schema: Any, strict: bool = False) -> Dict[str, Any]:
 
 
 def format_tool_result(result: Dict[str, Any]) -> str:
-    """Convierte el resultado de tools/call en texto para el modelo."""
+    """Turn a tools/call result into text for the model."""
     parts: List[str] = []
     for item in result.get("content") or []:
         if not isinstance(item, dict):
@@ -121,28 +121,28 @@ def format_tool_result(result: Dict[str, Any]) -> str:
             parts.append(str(item.get("text", "")))
         elif kind in ("image", "audio"):
             size = len(item.get("data") or "") * 3 // 4
-            label = "imagen" if kind == "image" else "audio"
+            label = "image" if kind == "image" else "audio"
             parts.append(f"[{label} {item.get('mimeType', '')} · {size} bytes]")
         elif kind == "resource":
             resource = item.get("resource") or {}
             if "text" in resource:
-                parts.append(f"[recurso {resource.get('uri', '')}]\n{resource['text']}")
+                parts.append(f"[resource {resource.get('uri', '')}]\n{resource['text']}")
             else:
-                parts.append(f"[recurso binario {resource.get('uri', '')} {resource.get('mimeType', '')}]")
+                parts.append(f"[binary resource {resource.get('uri', '')} {resource.get('mimeType', '')}]")
         elif kind == "resource_link":
-            parts.append(f"[enlace a recurso] {item.get('name', '')} {item.get('uri', '')}".strip())
+            parts.append(f"[resource link] {item.get('name', '')} {item.get('uri', '')}".strip())
         else:
             parts.append(json.dumps(item, ensure_ascii=False)[:4000])
     if not parts and result.get("structuredContent") is not None:
         parts.append(json.dumps(result["structuredContent"], ensure_ascii=False, indent=2))
-    text = "\n".join(parts).strip() or "(la herramienta no devolvió contenido)"
+    text = "\n".join(parts).strip() or "(the tool returned no content)"
     if result.get("isError"):
-        text = "La herramienta MCP devolvió un error:\n" + text
+        text = "The MCP tool returned an error:\n" + text
     return text
 
 
 def iter_sse_events(lines: Iterable[str]) -> Iterator[Tuple[str, str]]:
-    """Parsea un stream Server-Sent Events en pares (evento, datos)."""
+    """Parse a Server-Sent Events stream into (event, data) pairs."""
     event, data = "message", []
     for line in lines:
         if line == "":
@@ -177,7 +177,7 @@ def _to_float(value: Any, default: float) -> float:
         return default
 
 
-# ───────────────────────── configuración ─────────────────────────
+# ───────────────────────── configuration ─────────────────────────
 
 @dataclass
 class ServerConfig:
@@ -189,7 +189,7 @@ class ServerConfig:
     cwd: Optional[str] = None
     url: str = ""
     headers: Dict[str, str] = field(default_factory=dict)
-    auto_approve: Any = False  # True o lista de herramientas que no piden confirmación
+    auto_approve: Any = False  # True, or a list of tools that never ask for confirmation
     startup_timeout: float = DEFAULT_STARTUP_TIMEOUT
     tool_timeout: float = DEFAULT_TOOL_TIMEOUT
     source: str = "global"
@@ -209,17 +209,17 @@ class ServerConfig:
 
 
 def parse_config(data: Any, source: str, origin: Optional[Path]) -> Tuple[List[ServerConfig], List[str]]:
-    """Lee el bloque mcpServers (o servers, formato VS Code). Devuelve (servidores, errores)."""
+    """Read the mcpServers block (or servers, VS Code format). Return (servers, errors)."""
     servers: List[ServerConfig] = []
     errors: List[str] = []
     if not isinstance(data, dict):
-        return servers, ([f"{origin}: no es un objeto JSON válido"] if origin else [])
+        return servers, ([f"{origin}: not a valid JSON object"] if origin else [])
     raw_servers = data.get("mcpServers", data.get("servers", {}))
     if not isinstance(raw_servers, dict):
-        return servers, [f"{origin}: 'mcpServers' tiene que ser un objeto"]
+        return servers, [f"{origin}: 'mcpServers' must be an object"]
     for name, raw in raw_servers.items():
         if not isinstance(raw, dict):
-            errors.append(f"{name}: la configuración tiene que ser un objeto")
+            errors.append(f"{name}: the configuration must be an object")
             continue
         if raw.get("disabled") is True or raw.get("enabled") is False:
             continue
@@ -227,13 +227,13 @@ def parse_config(data: Any, source: str, origin: Optional[Path]) -> Tuple[List[S
         kind = str(raw.get("type") or raw.get("transport") or ("http" if raw.get("url") else "stdio")).lower()
         kind = {"streamable-http": "http", "streamable_http": "http", "streamablehttp": "http"}.get(kind, kind)
         if kind not in ("stdio", "http", "sse"):
-            errors.append(f"{name}: tipo de transporte '{kind}' no soportado (usá stdio, http o sse)")
+            errors.append(f"{name}: unsupported transport type '{kind}' (use stdio, http or sse)")
             continue
         if kind == "stdio" and not raw.get("command"):
-            errors.append(f"{name}: falta 'command'")
+            errors.append(f"{name}: 'command' is missing")
             continue
         if kind != "stdio" and not raw.get("url"):
-            errors.append(f"{name}: falta 'url'")
+            errors.append(f"{name}: 'url' is missing")
             continue
         servers.append(ServerConfig(
             name=str(name),
@@ -277,7 +277,7 @@ class _Peer:
 
     def request(self, method: str, params: Optional[Dict[str, Any]], timeout: float) -> Dict[str, Any]:
         if self.closed:
-            raise MCPError(self.close_reason or "la conexión está cerrada")
+            raise MCPError(self.close_reason or "the connection is closed")
         with self._lock:
             self._next_id += 1
             request_id = self._next_id
@@ -286,16 +286,16 @@ class _Peer:
         try:
             self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
             deadline = time.monotonic() + timeout
-            while True:  # esperas cortas para que Ctrl+C responda al instante
+            while True:  # short waits so Ctrl+C responds at once
                 try:
                     message = box.get(timeout=0.2)
                     break
                 except queue.Empty:
                     if time.monotonic() > deadline:
                         self._cancel(request_id, "timeout")
-                        raise MCPError(f"sin respuesta a '{method}' después de {timeout:.0f}s")
+                        raise MCPError(f"no answer to '{method}' after {timeout:.0f}s")
                 except KeyboardInterrupt:
-                    self._cancel(request_id, "el usuario canceló")
+                    self._cancel(request_id, "cancelled by the user")
                     raise
         finally:
             with self._lock:
@@ -304,7 +304,7 @@ class _Peer:
             error = message.get("error") or {}
             code = error.get("code")
             text = error.get("message") or "error desconocido"
-            raise MCPError(f"{text} (código {code})" if code is not None else text)
+            raise MCPError(f"{text} (code {code})" if code is not None else text)
         result = message.get("result")
         return result if isinstance(result, dict) else {}
 
@@ -328,7 +328,7 @@ class _Peer:
         if not isinstance(message, dict):
             return
         method = message.get("method")
-        if method is None:  # respuesta a una request nuestra
+        if method is None:  # answer to one of our requests
             message_id = message.get("id")
             if isinstance(message_id, str) and message_id.isdigit():
                 message_id = int(message_id)
@@ -340,12 +340,12 @@ class _Peer:
                     pass
             return
         params = message.get("params") or {}
-        if "id" in message:  # request del servidor
+        if "id" in message:  # request from the server
             try:
                 reply = {"jsonrpc": "2.0", "id": message["id"], "result": self._on_request(method, params)}
             except _MethodNotFound:
                 reply = {"jsonrpc": "2.0", "id": message["id"],
-                         "error": {"code": -32601, "message": f"método no soportado: {method}"}}
+                         "error": {"code": -32601, "message": f"method not supported: {method}"}}
             except Exception as error:
                 reply = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32603, "message": str(error)}}
             try:
@@ -387,7 +387,7 @@ class StdioPeer(_Peer):
         self._log.flush()
         kwargs: Dict[str, Any] = {}
         if os.name == "nt":
-            # Sin consola propia y en otro grupo: el Ctrl+C del usuario no mata al servidor.
+            # No console of its own and in another group: the user's Ctrl+C does not kill the server.
             kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         else:
             kwargs["start_new_session"] = True
@@ -398,7 +398,7 @@ class StdioPeer(_Peer):
             )
         except OSError as error:
             self._log.close()
-            raise MCPError(f"no pude iniciar '{config.command}': {error}") from error
+            raise MCPError(f"could not start '{config.command}': {error}") from error
         self._write_lock = threading.Lock()
         threading.Thread(target=self._read_loop, name=f"mcp-{config.name}", daemon=True).start()
 
@@ -410,7 +410,7 @@ class StdioPeer(_Peer):
                 self.process.stdin.write(data)
                 self.process.stdin.flush()
             except (OSError, ValueError) as error:
-                raise MCPError(self.close_reason or f"el servidor no acepta datos ({error})") from error
+                raise MCPError(self.close_reason or f"the server does not accept data ({error})") from error
 
     def _read_loop(self) -> None:
         assert self.process.stdout is not None
@@ -422,7 +422,7 @@ class StdioPeer(_Peer):
                 try:
                     message = json.loads(line.decode("utf-8", errors="replace"))
                 except json.JSONDecodeError:
-                    continue  # algunos servidores escriben logs en stdout
+                    continue  # some servers write logs to stdout
                 self._dispatch(message)
         except (OSError, ValueError):
             pass
@@ -432,9 +432,9 @@ class StdioPeer(_Peer):
             code = None
         if not self.closed:
             tail = self.log_tail()
-            reason = f"el proceso del servidor terminó (código {code})"
+            reason = f"the server process exited (code {code})"
             if tail:
-                reason += f". Últimas líneas de {self.log_path.name}:\n{tail}"
+                reason += f". Last lines of {self.log_path.name}:\n{tail}"
             self._fail_all(reason)
 
     def log_tail(self, lines: int = 6) -> str:
@@ -468,7 +468,7 @@ class StdioPeer(_Peer):
 
 
 class HttpPeer(_Peer):
-    """Transporte Streamable HTTP."""
+    """Streamable HTTP transport."""
 
     def __init__(self, config: ServerConfig, on_request: Callable, on_notification: Callable) -> None:
         super().__init__(on_request, on_notification)
@@ -505,7 +505,7 @@ class HttpPeer(_Peer):
                 if response.status_code >= 400:
                     body = response.read().decode("utf-8", errors="replace").strip()[:400]
                     if is_request:
-                        hint = " (revisá los headers de autenticación en mcp.json)" if response.status_code in (401, 403) else ""
+                        hint = " (check the authentication headers in mcp.json)" if response.status_code in (401, 403) else ""
                         raise MCPError(f"HTTP {response.status_code}: {body}{hint}")
                     return
                 content_type = response.headers.get("content-type", "").lower()
@@ -523,9 +523,9 @@ class HttpPeer(_Peer):
                         try:
                             self._dispatch(json.loads(body))
                         except json.JSONDecodeError as error:
-                            raise MCPError(f"respuesta inválida del servidor: {body[:200]!r}") from error
+                            raise MCPError(f"invalid answer from the server: {body[:200]!r}") from error
         except httpx.HTTPError as error:
-            raise MCPError(f"error de red con {self.url}: {error}") from error
+            raise MCPError(f"network error with {self.url}: {error}") from error
 
     def close(self) -> None:
         self.closed = True
@@ -538,7 +538,7 @@ class HttpPeer(_Peer):
 
 
 class SsePeer(_Peer):
-    """Transporte HTTP+SSE clásico: GET con eventos + POST al endpoint que anuncia el servidor."""
+    """Classic HTTP+SSE transport: GET with events + POST to the endpoint the server announces."""
 
     def __init__(self, config: ServerConfig, on_request: Callable, on_notification: Callable) -> None:
         super().__init__(on_request, on_notification)
@@ -554,17 +554,17 @@ class SsePeer(_Peer):
         while not self._endpoint_ready.wait(0.2):
             if time.monotonic() > deadline:
                 self.close()
-                raise MCPError("el servidor SSE no anunció su endpoint a tiempo")
+                raise MCPError("the SSE server did not announce its endpoint in time")
         if self._endpoint is None:
-            raise MCPError(self.close_reason or "no se pudo abrir el stream SSE")
+            raise MCPError(self.close_reason or "could not open the SSE stream")
 
     def _read_loop(self) -> None:
-        reason = "la conexión SSE se cerró"
+        reason = "the SSE connection closed"
         try:
             headers = {"Accept": "text/event-stream", **self.headers}
             with self._stream_client.stream("GET", self.url, headers=headers) as response:
                 if response.status_code >= 400:
-                    reason = f"HTTP {response.status_code} al abrir el stream SSE"
+                    reason = f"HTTP {response.status_code} when opening the SSE stream"
                 else:
                     for event, data in iter_sse_events(response.iter_lines()):
                         if event == "endpoint":
@@ -577,20 +577,20 @@ class SsePeer(_Peer):
                                 continue
         except Exception as error:
             if not self.closed:
-                reason = f"la conexión SSE se cortó: {error}"
+                reason = f"the SSE connection dropped: {error}"
         if not self.closed:
             self._fail_all(reason)
         self._endpoint_ready.set()
 
     def _send(self, message: Dict[str, Any]) -> None:
         if not self._endpoint:
-            raise MCPError("el servidor SSE no tiene endpoint")
+            raise MCPError("the SSE server has no endpoint")
         try:
             response = self._post_client.post(
                 self._endpoint, json=message, headers={"Content-Type": "application/json", **self.headers}
             )
         except httpx.HTTPError as error:
-            raise MCPError(f"error de red con {self._endpoint}: {error}") from error
+            raise MCPError(f"network error with {self._endpoint}: {error}") from error
         if response.status_code >= 400:
             raise MCPError(f"HTTP {response.status_code}: {response.text[:300]}")
 
@@ -603,7 +603,7 @@ class SsePeer(_Peer):
                 pass
 
 
-# ───────────────────────── servidor ─────────────────────────
+# ───────────────────────── server ─────────────────────────
 
 class MCPServer:
     def __init__(self, config: ServerConfig, root: Path) -> None:
@@ -626,7 +626,7 @@ class MCPServer:
         return SsePeer(self.config, self._on_request, self._on_notification)
 
     def connect(self) -> None:
-        """Bloqueante: se llama desde un hilo en segundo plano."""
+        """Blocking: called from a background thread."""
         self.status = STATUS_CONNECTING
         try:
             peer = self._open_peer()
@@ -658,7 +658,7 @@ class MCPServer:
             try:
                 result = self._peer.request("tools/list", params, timeout=self.config.startup_timeout)
             except MCPError as error:
-                if "-32601" in str(error):  # el servidor no tiene herramientas
+                if "-32601" in str(error):  # the server has no tools
                     return []
                 raise
             tools.extend(t for t in result.get("tools") or [] if isinstance(t, dict) and t.get("name"))
@@ -669,7 +669,7 @@ class MCPServer:
 
     def call_tool(self, name: str, arguments: Dict[str, Any]) -> Tuple[str, bool]:
         if self.status != STATUS_CONNECTED or self._peer is None:
-            raise MCPError(f"el servidor {self.name} no está conectado ({self.error or self.status})")
+            raise MCPError(f"server {self.name} is not connected ({self.error or self.status})")
         try:
             result = self._peer.request("tools/call", {"name": name, "arguments": arguments},
                                         timeout=self.config.tool_timeout)
@@ -714,10 +714,10 @@ class MCPServer:
             self.status = STATUS_CLOSED
 
 
-# ───────────────────────── administrador ─────────────────────────
+# ───────────────────────── manager ─────────────────────────
 
 class MCPManager:
-    """Carga la configuración, conecta los servidores en segundo plano y expone sus herramientas."""
+    """Load the configuration, connect the servers in the background and expose their tools."""
 
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
@@ -727,7 +727,7 @@ class MCPManager:
         self.untrusted: List[str] = []
         self._reported: set = set()
 
-    # ───────────── configuración ─────────────
+    # ───────────── configuration ─────────────
 
     def load(self, confirm: Callable[[str], bool]) -> None:
         configs: Dict[str, ServerConfig] = {}
@@ -738,7 +738,7 @@ class MCPManager:
         if GLOBAL_CONFIG.is_file():
             data = _read_json(GLOBAL_CONFIG)
             if data is None:
-                self.errors.append(f"{GLOBAL_CONFIG}: JSON inválido")
+                self.errors.append(f"{GLOBAL_CONFIG}: invalid JSON")
             else:
                 servers, errors = parse_config(data, "global", GLOBAL_CONFIG)
                 self.errors.extend(errors)
@@ -751,9 +751,9 @@ class MCPManager:
                 continue
             data = _read_json(path)
             if data is None:
-                self.errors.append(f"{path}: JSON inválido")
+                self.errors.append(f"{path}: invalid JSON")
                 continue
-            servers, errors = parse_config(data, "proyecto", path)
+            servers, errors = parse_config(data, "project", path)
             self.errors.extend(errors)
             if not servers:
                 continue
@@ -766,7 +766,7 @@ class MCPManager:
         self.servers = {name: MCPServer(config, self.root) for name, config in configs.items()}
 
     def _is_trusted(self, path: Path, servers: List[ServerConfig], confirm: Callable[[str], bool]) -> bool:
-        """Los servidores definidos por un proyecto ejecutan comandos: se piden confirmar una vez."""
+        """Servers defined by a project run commands: the user confirms them once."""
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         store = _read_json(TRUST_FILE)
         store = store if isinstance(store, dict) else {}
@@ -775,8 +775,8 @@ class MCPManager:
             return True
         listing = "\n".join(f"  • {s.name}: {s.summary()}" for s in servers)
         question = (
-            f"Este proyecto define servidores MCP en {path.name}:\n{listing}\n"
-            "Pueden ejecutar comandos en tu equipo. ¿Confiás en ellos y los inicio?"
+            f"This project defines MCP servers in {path.name}:\n{listing}\n"
+            "They can run commands on your computer. Do you trust them and want me to start them?"
         )
         if not confirm(question):
             return False
@@ -788,7 +788,7 @@ class MCPManager:
             pass
         return True
 
-    # ───────────── ciclo de vida ─────────────
+    # ───────────── lifecycle ─────────────
 
     def start(self) -> None:
         for server in self.servers.values():
@@ -806,7 +806,7 @@ class MCPManager:
                     return
 
     def take_events(self) -> List[MCPServer]:
-        """Servidores que terminaron de conectar (o fallaron) desde la última vez que se preguntó."""
+        """Servers that finished connecting (or failed) since the last time this was asked."""
         events = []
         for server in self.servers.values():
             if server.status in (STATUS_CONNECTED, STATUS_FAILED) and server.name not in self._reported:
@@ -824,7 +824,7 @@ class MCPManager:
         for server in self.servers.values():
             server.close()
 
-    # ───────────── herramientas ─────────────
+    # ───────────── tools ─────────────
 
     def connected(self) -> List[MCPServer]:
         return [s for s in self.servers.values() if s.status == STATUS_CONNECTED]

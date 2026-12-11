@@ -1,22 +1,22 @@
 ---
 name: commit
-description: Revisa los cambios del repositorio git, escribe un mensaje de commit claro (Conventional Commits) y hace el commit. Usala cuando el usuario pida commitear, guardar los cambios en git o escribir un mensaje de commit.
+description: Review the changes in the git repository, write a clear commit message (Conventional Commits) and make the commit. Use it when the user asks to commit, save the changes in git or write a commit message.
 ---
 
-# Commit con un buen mensaje
+# Commit with a good message
 
-Indicaciones extra del usuario: $ARGUMENTS
+Extra instructions from the user: $ARGUMENTS
 
-1. Mirá el estado con `git status --short` y los cambios con `git diff --staged`.
-   - Si no hay nada en staging, revisá `git diff` y agregá solo los archivos que correspondan
-     con `git add <archivos>`. Nunca agregues `.env`, claves, tokens ni archivos generados.
-   - Si no es un repositorio git, avisale al usuario y terminá.
-2. Escribí el mensaje:
-   - Primera línea: `tipo(alcance): resumen` en imperativo y en menos de 72 caracteres.
-     Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `style`, `chore`.
-   - Si el cambio no es obvio, un cuerpo corto que explique **por qué** se hizo.
-   - Escribilo en el idioma que ya usa el historial (`git log -5 --oneline`).
-3. Hacé el commit con `git commit -m "<resumen>"` (y `-m "<cuerpo>"` si hay cuerpo).
-4. Mostrá el resultado con `git log -1 --stat` y resumí en una línea qué quedó commiteado.
+1. Check the state with `git status --short` and the changes with `git diff --staged`.
+   - If nothing is staged, review `git diff` and add only the files that belong
+     with `git add <files>`. Never add `.env`, keys, tokens or generated files.
+   - If this is not a git repository, tell the user and stop.
+2. Write the message:
+   - First line: `type(scope): summary` in the imperative mood and under 72 characters.
+     Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `style`, `chore`.
+   - If the change is not obvious, a short body that explains **why** it was made.
+   - Write it in the language the history already uses (`git log -5 --oneline`).
+3. Commit with `git commit -m "<summary>"` (and `-m "<body>"` if there is a body).
+4. Show the result with `git log -1 --stat` and summarize in one line what was committed.
 
-No hagas `git push` salvo que el usuario lo pida explícitamente.
+Do not run `git push` unless the user explicitly asks for it.

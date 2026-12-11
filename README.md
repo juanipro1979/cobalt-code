@@ -9,18 +9,18 @@
  ╚═════╝ ╚═════╝ ╚═════╝ ╚═╝  ╚═╝╚══════╝   ╚═╝
 ```
 
-Agente de programación autónomo para la terminal, estilo Claude Code, escrito en Python.
-Lee tu proyecto, edita archivos mostrando un diff en colores, corre comandos y verifica lo que hace,
-todo con tu confirmación `[s/n/auto]`.
+An autonomous coding agent for the terminal, in the style of Claude Code, written in Python.
+It reads your project, edits files while showing a colored diff, runs commands and checks its own work,
+always with your confirmation `[y/n/auto]`.
 
-Funciona con **Ollama** (modelos locales, API nativa en `http://localhost:11434`) y con cualquier API
-**compatible con OpenAI**: OpenAI, Groq, Google Gemini, OpenRouter, DeepSeek o un endpoint propio.
-Se extiende con **servidores MCP** (stdio, Streamable HTTP y SSE) y con **skills** (`SKILL.md`), y tiene
-**memoria**: recuerda datos entre sesiones y podés retomar conversaciones.
+It works with **Ollama** (local models, native API at `http://localhost:11434`) and with any
+**OpenAI-compatible** API: OpenAI, Groq, Google Gemini, OpenRouter, DeepSeek or your own endpoint.
+It can be extended with **MCP servers** (stdio, Streamable HTTP and SSE) and **skills** (`SKILL.md`), and it has
+**memory**: it remembers facts between sessions and you can resume conversations.
 
-## Instalar con un solo link
+## Install with a single link
 
-Es el mismo link en todos los sistemas. Necesita Python 3.9 o superior; en Windows, si no lo tenés, ofrece instalarlo con winget.
+The same link works on every system. It needs Python 3.9 or newer; on Windows, if Python is missing, the installer offers to install it with winget.
 
 ```powershell
 # Windows (PowerShell)
@@ -32,18 +32,18 @@ irm https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | ie
 curl -fsSL https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | sh
 ```
 
-Abrí una terminal nueva y escribí `cobalt` en cualquier carpeta.
+Open a new terminal and type `cobalt` in any folder. Run the same command again to update.
 
-Con Node también podés usar `npx cobalt-code`, o `npm i -g cobalt-code` para tener el comando `cobalt`.
-Ojo: `npx cobalt` corre otro paquete de npm que no es este.
+With Node you can also use `npx cobalt-code`, or `npm i -g cobalt-code` to get the `cobalt` command.
+Note: `npx cobalt` runs a different npm package, not this one.
 
-El instalador:
+The installer:
 
-- crea un entorno virtual aislado en `~/.cobalt/venv`;
-- deja el comando `cobalt` en tu PATH;
-- crea la configuración global: `~/.cobalt/.env`, `~/.cobalt/mcp.json` y `~/.cobalt/skills/` con dos skills de ejemplo.
+- creates an isolated virtual environment in `~/.cobalt/venv`;
+- puts the `cobalt` command on your PATH;
+- creates the global configuration: `~/.cobalt/.env`, `~/.cobalt/mcp.json` and `~/.cobalt/skills/` with two example skills.
 
-### Instalar desde el código
+### Install from source
 
 ```bash
 git clone https://github.com/juanipro1979/cobalt-code
@@ -52,125 +52,148 @@ cd cobalt-code
 
 | | Windows (PowerShell) | Linux / macOS / WSL |
 | --- | --- | --- |
-| Instalar | `powershell -ExecutionPolicy Bypass -File .\install.ps1` (o doble clic en `install.bat`) | `sh install.sh` |
-| Instalación editable (para modificar Cobalt) | `.\install.ps1 -Dev` | `sh install.sh --dev` |
-| Desinstalar | `.\install.ps1 -Uninstall` | `sh install.sh --uninstall` |
+| Install | `powershell -ExecutionPolicy Bypass -File .\install.ps1` (or double-click `install.bat`) | `sh install.sh` |
+| Editable install (to hack on Cobalt) | `.\install.ps1 -Dev` | `sh install.sh --dev` |
+| Uninstall | `.\install.ps1 -Uninstall` | `sh install.sh --uninstall` |
 
-Alternativa manual: `pipx install .` o `pip install .`
+Manual alternative: `pipx install .` or `pip install .`
 
-## Configuración
+## Configuration
 
-Editá `~/.cobalt/.env` (global) o un `.env` en la carpeta del proyecto, que tiene prioridad.
-Todas las opciones están explicadas en [`env.example`](cobalt_code/resources/env.example), que se copia a `~/.cobalt/.env` la primera vez.
+Edit `~/.cobalt/.env` (global) or a `.env` in the project folder, which takes priority.
+Every option is explained in [`env.example`](cobalt_code/resources/env.example), which is copied to `~/.cobalt/.env` the first time.
 
 ```ini
-COBALT_PROVIDER=                  # vacío = autodetectar · ollama | openai | groq | gemini | openrouter | deepseek | custom
-COBALT_MODEL=                     # vacío = recomendado / autodetectado
+COBALT_PROVIDER=                  # empty = auto · ollama | openai | groq | gemini | openrouter | deepseek | custom
+COBALT_MODEL=                     # empty = the one you picked with /model, or the recommended one
 OLLAMA_HOST=http://localhost:11434
 GROQ_API_KEY=gsk_...
 GEMINI_API_KEY=...
 ```
 
-Si `COBALT_PROVIDER` está vacío, Cobalt usa Ollama si está corriendo y, si no, el primer proveedor que tenga API key.
-Las keys gratis más rápidas de conseguir son las de [Google AI Studio](https://aistudio.google.com/apikey) y [Groq](https://console.groq.com/keys).
+You do not have to write model names by hand: type `/model` inside Cobalt and pick one from the list.
+Your choice is saved and used the next time you start Cobalt.
 
-### Modelos recomendados para Ollama
+If `COBALT_PROVIDER` is empty, Cobalt uses the provider you picked last; otherwise Ollama if it is running,
+otherwise the first provider that has an API key.
+The quickest free keys to get are from [Google AI Studio](https://aistudio.google.com/apikey) and [Groq](https://console.groq.com/keys).
 
-El agente necesita modelos con **tool calling**:
+### Recommended Ollama models
+
+The agent needs models with **tool calling**:
 
 ```bash
-ollama pull qwen2.5-coder:7b     # buen equilibrio (8 GB de RAM/VRAM)
-ollama pull qwen2.5-coder:14b    # más preciso
-ollama pull qwen3:8b             # alternativa
+ollama pull qwen2.5-coder:7b     # good balance (8 GB of RAM/VRAM)
+ollama pull qwen2.5-coder:14b    # more accurate
+ollama pull qwen3:8b             # alternative
 ollama pull llama3.1:8b
 ```
 
-Si no definís modelo, Cobalt elige automáticamente uno instalado (prioriza los `qwen2.5-coder`).
+If you do not set a model, Cobalt picks an installed one automatically (it prefers `qwen2.5-coder`).
 
-## Uso
+## Usage
 
 ```bash
-cobalt                                   # modo interactivo en la carpeta actual
-cobalt "agregá tests a utils.py"         # arranca con un mensaje
-cobalt -p "explicame este proyecto"      # responde y sale (no interactivo)
-cobalt -c                                # retoma la última conversación de esta carpeta
-cobalt --resume                          # elegir una conversación guardada
+cobalt                                   # interactive mode in the current folder
+cobalt "add tests to utils.py"           # start with a message
+cobalt -p "explain this project"         # answer and exit (non-interactive)
+cobalt -c                                # resume the latest conversation in this folder
+cobalt --resume                          # pick a saved conversation
 cobalt --provider groq -m llama-3.3-70b-versatile
-cobalt -y                                # aprueba todo automáticamente (cuidado)
-cobalt -C ruta/al/proyecto
+cobalt -y                                # approve everything automatically (careful)
+cobalt -C path/to/project
 ```
 
-### Comandos dentro de la sesión
+### Picking a model
 
-| Comando | Qué hace |
-| --- | --- |
-| `/help` | Ayuda |
-| `/model [nombre]` | Ver o cambiar el modelo (autocompleta con Tab) |
-| `/models [filtro]` | Listar modelos disponibles del proveedor |
-| `/provider [nombre] [modelo]` | Cambiar de proveedor sin perder la conversación |
-| `/memory` | Ver la memoria; `/memory add <texto>`, `/memory global <texto>`, `/memory forget P1` |
-| `/resume [n\|id]` | Listar o retomar conversaciones guardadas |
-| `/skills [reload]` | Listar (o recargar) las skills instaladas |
-| `/<skill> [argumentos]` | Invocar una skill, por ejemplo `/commit` o `/revisar src/api.py` |
-| `/mcp [tools \| reload]` | Estado de los servidores MCP, sus herramientas, o reconectar |
-| `/auto` | Activar/desactivar la aprobación automática |
-| `/undo` | Deshacer el último cambio que hizo Cobalt en un archivo |
-| `/clear` | Empezar una conversación nueva |
-| `/config` | Ver configuración, endpoint y archivos cargados |
-| `/exit` | Salir |
-| `#texto` | Guardar `texto` en la memoria del proyecto |
-| `!comando` | Correr un comando en tu terminal; la salida se le pasa al modelo |
-
-Teclas: `Alt+Enter` nueva línea · `↑/↓` historial · `Tab` autocompletar · `Ctrl+C` cancelar · `Ctrl+D` salir.
-
-### Confirmaciones
-
-Antes de editar, crear un archivo o correr un comando, Cobalt muestra el diff (o el comando) y pregunta:
+Type `/model` (or `/models`) and a list of every model your provider offers opens:
 
 ```
-¿Aplicar este cambio? [s/n/auto] ›
+ Select a model · Google Gemini  41
+ ❯ flash
+ ❯ ● gemini-2.5-flash                current
+     gemini-2.5-flash-lite
+     gemini-3-flash-preview
+ ↑↓ move   type filter   Enter select   Esc cancel
 ```
 
-- `s`: aplica esta acción.
-- `n`: la rechaza; podés decirle qué hacer en su lugar.
-- `auto`: aprueba esta y todas las siguientes de la sesión (`/auto` lo desactiva).
+- `↑` / `↓` move, `PgUp` / `PgDn` jump, and typing filters the list.
+- `Enter` selects; `Esc` cancels. If nothing matches, `Enter` uses what you typed as the model name.
+- Models that cannot chat (embeddings, audio, images…) are hidden; `/models all` shows them too.
+- `/provider` opens the same kind of list for providers, then the model list of the provider you chose.
+- `/model <name>` and `/provider <name> [model]` still work if you prefer typing.
 
-Las acciones sobre rutas fuera de la carpeta del proyecto siempre piden confirmación, incluso en modo auto.
+### Commands inside a session
 
-## Memoria
-
-- **Recuerdos**: el modelo guarda datos duraderos con `remember` (te pide confirmación) y los borra con
-  `forget`. Vos podés escribir `#texto` para guardar algo del proyecto, o usar `/memory`,
-  `/memory global <texto>` y `/memory forget P1`.
-- Se guardan en `~/.cobalt/memory/` como Markdown que podés editar a mano: `global.md` para todos tus
-  proyectos y un archivo por proyecto en `projects/`. Entran en el contexto del modelo al empezar.
-- **Conversaciones**: cada conversación se guarda sola en `~/.cobalt/sessions/`. `cobalt -c` retoma la
-  última de la carpeta; `cobalt --resume` o `/resume` muestran la lista. `COBALT_SESSIONS=0` desactiva el guardado.
-
-## Herramientas del agente
-
-| Herramienta | Descripción |
+| Command | What it does |
 | --- | --- |
-| `list_dir` | Árbol de carpetas ignorando `.git`, `node_modules`, `__pycache__` y entornos virtuales |
-| `read_file` | Lee archivos por rango de líneas, con números de línea |
-| `edit_file` | Busca y reemplaza un bloque exacto, muestra el diff en colores y pide confirmación |
-| `write_file` | Crea archivos nuevos (o reemplaza uno entero con `overwrite`) |
-| `run_command` | Ejecuta comandos en PowerShell (Windows) o bash (Linux/macOS), con salida en vivo y timeout |
-| `grep_search` | Busca texto o regex en todo el proyecto, con filtro por glob |
-| `use_skill` | Carga las instrucciones completas de una skill cuando la tarea coincide |
-| `remember` / `forget` | Guarda o borra un recuerdo (pide confirmación) |
-| `mcp__<servidor>__<tool>` | Cada herramienta de tus servidores MCP conectados |
+| `/help` | Help |
+| `/model [name]` | Pick a model from the list, or set one by name |
+| `/models [filter \| all]` | Same picker, pre-filtered; `all` also shows non-chat models |
+| `/provider [name] [model]` | Pick a provider (then a model) without losing the conversation |
+| `/memory` | Show the memory; `/memory add <text>`, `/memory global <text>`, `/memory forget P1` |
+| `/resume [n\|id]` | Pick a saved conversation from a list, or resume one by number or id |
+| `/skills [reload]` | List (or reload) the installed skills |
+| `/<skill> [arguments]` | Run a skill, for example `/commit` or `/review src/api.py` |
+| `/mcp [tools \| reload]` | Status of the MCP servers, their tools, or reconnect |
+| `/auto` | Turn automatic approval on or off |
+| `/undo` | Undo the last file change Cobalt made |
+| `/clear` | Start a new conversation |
+| `/config` | Show configuration, endpoint and loaded files |
+| `/exit` | Quit |
+| `#text` | Save `text` to this project's memory |
+| `!command` | Run a command in your shell; its output is passed to the model |
 
-## Servidores MCP
+Keys: `Alt+Enter` new line · `↑/↓` history · `Tab` complete · `Ctrl+C` cancel · `Ctrl+D` quit.
 
-Cobalt es un cliente [MCP](https://modelcontextprotocol.io): conecta servidores externos y le da sus
-herramientas al modelo. Usa el mismo formato `mcpServers` que Claude Desktop y Claude Code, así que podés
-copiar configuraciones tal cual.
+### Confirmations
 
-| Archivo | Alcance |
+Before editing or creating a file or running a command, Cobalt shows the diff (or the command) and asks:
+
+```
+Apply this change? [y/n/auto] ›
+```
+
+- `y`: apply this action.
+- `n`: reject it; you can tell it what to do instead.
+- `auto`: approve this one and every following one in the session (`/auto` turns it off).
+
+Actions on paths outside the project folder always ask for confirmation, even in auto mode.
+
+## Memory
+
+- **Memories**: the model saves durable facts with `remember` (it asks you first) and deletes them with
+  `forget`. You can type `#text` to save something about the project, or use `/memory`,
+  `/memory global <text>` and `/memory forget P1`.
+- They are stored in `~/.cobalt/memory/` as Markdown you can edit by hand: `global.md` for all your
+  projects and one file per project in `projects/`. They are added to the model's context at the start.
+- **Conversations**: every conversation is saved automatically in `~/.cobalt/sessions/`. `cobalt -c` resumes
+  the latest one in the folder; `cobalt --resume` or `/resume` lets you pick one. `COBALT_SESSIONS=0` turns saving off.
+
+## Agent tools
+
+| Tool | Description |
 | --- | --- |
-| `~/.cobalt/mcp.json` | Global (todos tus proyectos) |
-| `.mcp.json` o `.cobalt/mcp.json` en el proyecto | Solo ese proyecto (Cobalt te pide confianza la primera vez y cada vez que el archivo cambia) |
+| `list_dir` | Folder tree, skipping `.git`, `node_modules`, `__pycache__` and virtual environments |
+| `read_file` | Reads files by line range, with line numbers |
+| `edit_file` | Finds and replaces an exact block, shows a colored diff and asks for confirmation |
+| `write_file` | Creates new files (or replaces a whole one with `overwrite`) |
+| `run_command` | Runs commands in PowerShell (Windows) or bash (Linux/macOS), with live output and a timeout |
+| `grep_search` | Searches text or a regex in the whole project, with a glob filter |
+| `use_skill` | Loads a skill's full instructions when the task matches |
+| `remember` / `forget` | Saves or deletes a memory (asks for confirmation) |
+| `mcp__<server>__<tool>` | Every tool of your connected MCP servers |
+
+## MCP servers
+
+Cobalt is an [MCP](https://modelcontextprotocol.io) client: it connects external servers and gives their
+tools to the model. It uses the same `mcpServers` format as Claude Desktop and Claude Code, so you can
+copy configurations as they are.
+
+| File | Scope |
+| --- | --- |
+| `~/.cobalt/mcp.json` | Global (all your projects) |
+| `.mcp.json` or `.cobalt/mcp.json` in the project | That project only (Cobalt asks you to trust it the first time and whenever the file changes) |
 
 ```json
 {
@@ -186,69 +209,70 @@ copiar configuraciones tal cual.
 }
 ```
 
-| Campo | Para qué |
+| Field | Purpose |
 | --- | --- |
-| `command`, `args`, `env`, `cwd` | Servidor local por stdio (Cobalt lo inicia y lo cierra) |
-| `type: "http"` + `url` + `headers` | Servidor remoto Streamable HTTP |
-| `type: "sse"` + `url` + `headers` | Servidor remoto con el transporte SSE clásico |
-| `autoApprove` | `true` o lista de herramientas que no piden confirmación |
-| `timeout` / `startupTimeout` | Segundos máximos por llamada / para conectar (120 / 60) |
-| `disabled: true` | Lo deja configurado pero apagado |
+| `command`, `args`, `env`, `cwd` | Local stdio server (Cobalt starts and stops it) |
+| `type: "http"` + `url` + `headers` | Remote Streamable HTTP server |
+| `type: "sse"` + `url` + `headers` | Remote server with the classic SSE transport |
+| `autoApprove` | `true`, or a list of tools that never ask for confirmation |
+| `timeout` / `startupTimeout` | Maximum seconds per call / to connect (120 / 60) |
+| `disabled: true` | Keeps it configured but turned off |
 
-`${VARIABLE}` se reemplaza por variables de entorno (incluidas las de tu `.env`). Los servidores se conectan
-en segundo plano al arrancar; los registros de los servidores locales quedan en `~/.cobalt/logs/`.
-Cada llamada a una herramienta MCP muestra sus argumentos y pide `[s/n/auto]`, salvo que esté en `autoApprove`.
-`cobalt --no-mcp` arranca sin servidores. La autenticación OAuth no está soportada: usá headers con tokens.
+`${VARIABLE}` is replaced with environment variables (including the ones in your `.env`). Servers connect
+in the background on startup; local server logs go to `~/.cobalt/logs/`.
+Every MCP tool call shows its arguments and asks `[y/n/auto]`, unless the tool is in `autoApprove`.
+`cobalt --no-mcp` starts without servers. OAuth authentication is not supported: use headers with tokens.
 
 ## Skills
 
-Una skill es una carpeta con un `SKILL.md`: instrucciones para un tipo de tarea, más archivos de apoyo
-opcionales (scripts, plantillas, referencias). Mismo formato que las skills de Claude.
+A skill is a folder with a `SKILL.md`: instructions for one kind of task, plus optional supporting files
+(scripts, templates, references). Same format as Claude skills.
 
 ```markdown
 ---
 name: commit
-description: Escribe un buen mensaje de commit y commitea. Usala cuando el usuario pida commitear.
+description: Write a good commit message and commit. Use it when the user asks to commit.
 ---
 
-# Commit con un buen mensaje
-1. Mirá `git diff --staged` ...
-Indicaciones del usuario: $ARGUMENTS
+# Commit with a good message
+1. Check `git diff --staged` ...
+User instructions: $ARGUMENTS
 ```
 
-- **Automáticas**: el modelo ve solo el nombre y la descripción de cada skill; cuando la tarea coincide,
-  llama a `use_skill` y recién ahí carga las instrucciones completas (no gasta contexto de más).
-- **Manuales**: escribí `/<nombre> [argumentos]`, por ejemplo `/revisar src/api.py`. `$ARGUMENTS` se
-  reemplaza por lo que escribas.
-- **Dónde se buscan**: `~/.cobalt/skills/` (global), las carpetas de `COBALT_SKILLS_PATH` y
-  `.cobalt/skills/` del proyecto (gana la del proyecto si se llaman igual). También vale un `.md` suelto.
-- Para reutilizar tus skills de Claude Code: `COBALT_SKILLS_PATH=~/.claude/skills` en el `.env`.
+- **Automatic**: the model only sees each skill's name and description; when the task matches,
+  it calls `use_skill` and only then loads the full instructions (no wasted context).
+- **Manual**: type `/<name> [arguments]`, for example `/review src/api.py`. `$ARGUMENTS` is
+  replaced with what you type.
+- **Where they are found**: `~/.cobalt/skills/` (global), the folders in `COBALT_SKILLS_PATH` and the
+  project's `.cobalt/skills/` (the project's wins on a name clash). A single `.md` file also works.
+- To reuse your Claude Code skills: `COBALT_SKILLS_PATH=~/.claude/skills` in your `.env`.
 
-Vienen dos de ejemplo: `commit` y `revisar` (en [`cobalt_code/resources/skills/`](cobalt_code/resources/skills/)).
+Two examples ship with Cobalt: `commit` and `review` (in [`cobalt_code/resources/skills/`](cobalt_code/resources/skills/)).
 
-## Instrucciones por proyecto
+## Per-project instructions
 
-Si la carpeta tiene un `COBALT.md` (o `AGENTS.md` / `CLAUDE.md`), Cobalt lo lee al empezar y sigue esas
-instrucciones (convenciones, cómo correr los tests, etc.).
+If the folder has a `COBALT.md` (or `AGENTS.md` / `CLAUDE.md`), Cobalt reads it at the start and follows
+those instructions (conventions, how to run the tests, etc.).
 
-## Estructura
+## Layout
 
 ```
-install            # instalador de un solo link (sh y PowerShell a la vez)
-install.sh         # instalador para Linux / macOS / WSL
-install.ps1        # instalador para Windows (install.bat lo abre con doble clic)
-package.json       # paquete de npm (npx cobalt-code)
-bin/cobalt.js      # lanzador de npm: prepara un entorno de Python y corre Cobalt
+install            # single-link installer (sh and PowerShell at the same time)
+install.sh         # installer for Linux / macOS / WSL
+install.ps1        # installer for Windows (install.bat opens it with a double-click)
+package.json       # npm package (npx cobalt-code)
+bin/cobalt.js      # npm launcher: prepares a Python environment and runs Cobalt
 cobalt_code/
-├── cli.py         # comando cobalt: argumentos, prompt interactivo, /comandos
-├── agent.py       # bucle modelo ↔ herramientas y system prompt
-├── llm.py         # Ollama nativo + clientes compatibles con OpenAI (streaming y tool calls)
+├── cli.py         # cobalt command: arguments, interactive prompt, /commands
+├── agent.py       # model ↔ tools loop and system prompt
+├── llm.py         # native Ollama + OpenAI-compatible clients (streaming and tool calls)
+├── picker.py      # interactive list picker for /model, /provider and /resume
 ├── tools.py       # list_dir, read_file, edit_file, write_file, run_command, grep_search
-├── mcp.py         # cliente MCP: stdio, Streamable HTTP y SSE
-├── skills.py      # carga de skills (SKILL.md) y use_skill
-├── memory.py      # memoria y conversaciones guardadas
-├── firstrun.py    # crea ~/.cobalt la primera vez
-├── ui.py          # tema azul, banner, markdown, diffs, spinner y confirmaciones
-├── config.py      # .env, proveedores y ajustes
-└── resources/     # env.example, mcp.example.json y skills de ejemplo (se copian a ~/.cobalt)
+├── mcp.py         # MCP client: stdio, Streamable HTTP and SSE
+├── skills.py      # skill loading (SKILL.md) and use_skill
+├── memory.py      # memory and saved conversations
+├── firstrun.py    # creates ~/.cobalt the first time
+├── ui.py          # blue theme, banner, markdown, diffs, spinner and confirmations
+├── config.py      # .env, providers, settings and the saved /model choice
+└── resources/     # env.example, mcp.example.json and example skills (copied to ~/.cobalt)
 ```

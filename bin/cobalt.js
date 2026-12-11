@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Lanzador de Cobalt para npm / npx.
-// La primera vez (y en cada versión nueva) prepara un entorno de Python aislado en
-// ~/.cobalt/npm-venv con el código que viene en este paquete; después solo lo ejecuta.
+// Cobalt launcher for npm / npx.
+// The first time (and on every new version) it prepares an isolated Python environment in
+// ~/.cobalt/npm-venv with the code shipped in this package; after that it just runs it.
 'use strict';
 
 const { spawn, spawnSync } = require('child_process');
@@ -53,9 +53,9 @@ function findPython() {
 }
 
 function pythonHint() {
-  if (IS_WIN) return 'Instalalo con: winget install Python.Python.3.12  (o desde https://www.python.org/downloads/)';
-  if (process.platform === 'darwin') return 'Instalalo con: brew install python  (o xcode-select --install)';
-  return 'Instalalo con el gestor de paquetes de tu sistema, por ejemplo: sudo apt install python3';
+  if (IS_WIN) return 'Install it with: winget install Python.Python.3.12  (or from https://www.python.org/downloads/)';
+  if (process.platform === 'darwin') return 'Install it with: brew install python  (or xcode-select --install)';
+  return 'Install it with your system package manager, for example: sudo apt install python3';
 }
 
 function download(url, destination, redirects = 5) {
@@ -68,7 +68,7 @@ function download(url, destination, redirects = 5) {
       }
       if (response.statusCode !== 200) {
         response.resume();
-        reject(new Error(`HTTP ${response.statusCode} al descargar ${url}`));
+        reject(new Error(`HTTP ${response.statusCode} while downloading ${url}`));
         return;
       }
       const file = fs.createWriteStream(destination);
@@ -87,18 +87,18 @@ async function createVenv(python) {
   fs.rmSync(VENV, { recursive: true, force: true });
   const quiet = { stdio: 'ignore', windowsHide: true };
   if (spawnSync(python.command, [...python.prefix, '-m', 'venv', VENV], quiet).status === 0 && pipWorks()) return;
-  // Debian/Ubuntu sin python3-venv: entorno sin pip + get-pip.py oficial (no hace falta sudo).
-  log('Python no trae ensurepip (falta python3-venv): instalo pip con get-pip.py…');
+  // Debian/Ubuntu without python3-venv: environment without pip + the official get-pip.py (no sudo needed).
+  log('This Python has no ensurepip (python3-venv is missing): installing pip with get-pip.py…');
   fs.rmSync(VENV, { recursive: true, force: true });
   if (spawnSync(python.command, [...python.prefix, '-m', 'venv', '--without-pip', VENV], quiet).status !== 0) {
-    fail('No pude crear el entorno de Python. En Debian/Ubuntu: sudo apt install python3-venv');
+    fail('Could not create the Python environment. On Debian/Ubuntu: sudo apt install python3-venv');
   }
   const getPip = path.join(os.tmpdir(), `cobalt-get-pip-${process.pid}.py`);
   try {
     await download('https://bootstrap.pypa.io/get-pip.py', getPip);
-    if (!run(VENV_PY, [getPip, '--quiet', '--disable-pip-version-check'])) throw new Error('get-pip.py falló');
+    if (!run(VENV_PY, [getPip, '--quiet', '--disable-pip-version-check'])) throw new Error('get-pip.py failed');
   } catch (error) {
-    fail(`No pude instalar pip en el entorno (${error.message}). En Debian/Ubuntu: sudo apt install python3-venv`);
+    fail(`Could not install pip in the environment (${error.message}). On Debian/Ubuntu: sudo apt install python3-venv`);
   } finally {
     fs.rmSync(getPip, { force: true });
   }
@@ -116,7 +116,7 @@ function copyTree(source, destination) {
 }
 
 function stageSources() {
-  // pip compila dentro de la carpeta del paquete; con "npm i -g" esa carpeta puede ser de solo lectura.
+  // pip builds inside the package folder; with "npm i -g" that folder may be read-only.
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'cobalt-src-'));
   for (const name of ['pyproject.toml', 'README.md']) fs.copyFileSync(path.join(PKG_ROOT, name), path.join(stage, name));
   copyTree(path.join(PKG_ROOT, 'cobalt_code'), path.join(stage, 'cobalt_code'));
@@ -125,21 +125,21 @@ function stageSources() {
 
 async function setup() {
   const python = findPython();
-  if (!python) fail(`Cobalt necesita Python 3.9 o superior y no lo encontré. ${pythonHint()}`);
-  log(`Preparando Cobalt ${VERSION} con Python ${python.version} (solo esta vez, tarda un minuto)…`);
+  if (!python) fail(`Cobalt needs Python 3.9 or newer and it was not found. ${pythonHint()}`);
+  log(`Setting up Cobalt ${VERSION} with Python ${python.version} (only this once, it takes a minute)…`);
   fs.mkdirSync(HOME, { recursive: true });
   if (!pipWorks()) await createVenv(python);
   const pip = (args) => run(VENV_PY, ['-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', ...args]);
   const stage = stageSources();
   try {
     if (!pip(['--upgrade', '--force-reinstall', '--no-deps', stage]) || !pip([stage])) {
-      fail('Falló la instalación de Cobalt en el entorno de Python. Volvé a intentar o borrá ' + VENV);
+      fail('Installing Cobalt into the Python environment failed. Try again or delete ' + VENV);
     }
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
   }
   fs.writeFileSync(MARKER, VERSION);
-  log('Listo.\n');
+  log('Ready.\n');
 }
 
 function installed() {
@@ -153,10 +153,10 @@ function installed() {
 async function main() {
   if (!installed() || process.env.COBALT_REINSTALL === '1') await setup();
   const child = spawn(VENV_PY, ['-m', 'cobalt_code', ...process.argv.slice(2)], { stdio: 'inherit' });
-  // Ctrl+C llega a los dos procesos: lo maneja Cobalt, el lanzador solo espera.
+  // Ctrl+C reaches both processes: Cobalt handles it, the launcher just waits.
   process.on('SIGINT', () => {});
   process.on('SIGTERM', () => child.kill('SIGTERM'));
-  child.on('error', (error) => fail(`No pude iniciar Cobalt: ${error.message}. Probá con COBALT_REINSTALL=1`));
+  child.on('error', (error) => fail(`Could not start Cobalt: ${error.message}. Try COBALT_REINSTALL=1`));
   child.on('exit', (code, signal) => {
     process.exit(code !== null ? code : 128 + (os.constants.signals[signal] || 1));
   });

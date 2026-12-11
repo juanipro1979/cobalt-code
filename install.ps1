@@ -1,22 +1,22 @@
 <#
-  Cobalt - instalador para Windows.
+  Cobalt - installer for Windows.
 
-  Con un solo comando (PowerShell):
+  With a single command (PowerShell):
     irm https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | iex
 
-  Desde una copia del codigo:
-    powershell -ExecutionPolicy Bypass -File .\install.ps1              instala o actualiza
-    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Dev         instalacion editable (ves tus cambios al instante)
-    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   desinstala (conserva ~/.cobalt: config, memoria, skills)
+  From a copy of the source code:
+    powershell -ExecutionPolicy Bypass -File .\install.ps1              install or update
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Dev         editable install (your changes apply right away)
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   uninstall (keeps ~/.cobalt: config, memory, skills)
 
-  Que hace:
-    1. Busca Python 3.9+ (si no esta, ofrece instalarlo con winget).
-    2. Crea un entorno virtual aislado en ~/.cobalt/venv (no toca tu Python global) e instala Cobalt ahi.
-    3. Deja los comandos cobalt y mi-code en ~/.cobalt/bin y agrega esa carpeta a tu PATH de usuario.
-    4. Crea ~/.cobalt/.env, ~/.cobalt/mcp.json y ~/.cobalt/skills si no existen.
+  What it does:
+    1. Finds Python 3.9+ (if it is missing, offers to install it with winget).
+    2. Creates an isolated virtual environment in ~/.cobalt/venv (your global Python is untouched) and installs Cobalt there.
+    3. Puts the cobalt, cobalt-code and mi-code commands in ~/.cobalt/bin and adds that folder to your user PATH.
+    4. Creates ~/.cobalt/.env, ~/.cobalt/mcp.json and ~/.cobalt/skills if they do not exist.
 
-  Variables opcionales: COBALT_HOME (carpeta, por defecto ~/.cobalt), COBALT_REPO, COBALT_REF,
-  COBALT_SOURCE (de donde instalar: carpeta, .zip o URL) y COBALT_NO_PATH=1 (no tocar el PATH).
+  Optional variables: COBALT_HOME (folder, default ~/.cobalt), COBALT_REPO, COBALT_REF,
+  COBALT_SOURCE (where to install from: folder, .zip or URL) and COBALT_NO_PATH=1 (leave PATH alone).
 #>
 param(
     [switch]$Dev,
@@ -28,7 +28,7 @@ param(
 function Invoke-CobaltInstaller {
     param([bool]$Dev, [bool]$Uninstall, [bool]$NoPath, [string]$Prefix, [string]$ScriptDir, [bool]$FromFile)
 
-    # Todo vive dentro de esta funcion: si se ejecuta con "irm | iex" no cambia nada de tu sesion.
+    # Everything lives inside this function: run with "irm | iex", it changes nothing in your session.
     $ErrorActionPreference = "Stop"
     $ProgressPreference = "SilentlyContinue"
 
@@ -41,7 +41,7 @@ function Invoke-CobaltInstaller {
     $Venv   = Join-Path $Prefix "venv"
     $BinDir = Join-Path $Prefix "bin"
     $VenvPy = Join-Path $Venv "Scripts\python.exe"
-    $Names  = @("cobalt", "mi-code")
+    $Names  = @("cobalt", "cobalt-code", "mi-code")
 
     function Write-Step([string]$Message) { Write-Host "  > $Message" -ForegroundColor Cyan }
     function Write-Ok([string]$Message)   { Write-Host "  OK  $Message" -ForegroundColor Green }
@@ -58,7 +58,7 @@ function Invoke-CobaltInstaller {
         )
         Write-Host ""
         foreach ($line in $lines) { Write-Host "  $line" -ForegroundColor Blue }
-        Write-Host "  instalador de Cobalt para Windows" -ForegroundColor DarkCyan
+        Write-Host "  Cobalt installer for Windows" -ForegroundColor DarkCyan
         Write-Host ""
     }
 
@@ -71,7 +71,7 @@ function Invoke-CobaltInstaller {
     }
 
     function Send-EnvironmentChanged {
-        # Avisa a Windows que cambio el entorno, para que las terminales nuevas vean el PATH actualizado.
+        # Tell Windows the environment changed, so new terminals see the updated PATH.
         try {
             if (-not ("Cobalt.NativeMethods" -as [type])) {
                 Add-Type -Namespace Cobalt -Name NativeMethods -MemberDefinition @"
@@ -146,38 +146,38 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
 
     function Install-PythonWithWinget {
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $false }
-        Write-Warn "No encontre Python 3.9 o superior."
+        Write-Warn "Python 3.9 or newer was not found."
         try {
-            $answer = Read-Host "  Instalo Python 3.12 con winget (solo para tu usuario)? [S/n]"
+            $answer = Read-Host "  Install Python 3.12 with winget (for your user only)? [Y/n]"
         } catch { return $false }
         if ($answer -and $answer -notmatch '^(s|si|y|yes)$') { return $false }
-        Write-Step "Instalando Python 3.12 con winget"
+        Write-Step "Installing Python 3.12 with winget"
         & winget install --exact --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Host
         Update-SessionPath
         return $true
     }
 
     function Invoke-Checked([string]$Exe, [string[]]$Arguments, [string]$What) {
-        & $Exe @Arguments | Out-Host  # a la pantalla, no al valor de retorno de la funcion
-        if ($LASTEXITCODE -ne 0) { throw "$What fallo (codigo $LASTEXITCODE)." }
+        & $Exe @Arguments | Out-Host  # to the screen, not into the function's return value
+        if ($LASTEXITCODE -ne 0) { throw "$What failed (code $LASTEXITCODE)." }
     }
 
     Show-Banner
 
-    # ------------------------------------------------------------ desinstalar
+    # ------------------------------------------------------------ uninstall
     if ($Uninstall) {
-        Write-Step "Desinstalando Cobalt de $Prefix"
-        if (Test-Path $Venv)   { Remove-Item -Recurse -Force $Venv;   Write-Ok "Entorno virtual eliminado" }
-        if (Test-Path $BinDir) { Remove-Item -Recurse -Force $BinDir; Write-Ok "Comandos eliminados" }
+        Write-Step "Uninstalling Cobalt from $Prefix"
+        if (Test-Path $Venv)   { Remove-Item -Recurse -Force $Venv;   Write-Ok "Virtual environment removed" }
+        if (Test-Path $BinDir) { Remove-Item -Recurse -Force $BinDir; Write-Ok "Commands removed" }
         if (-not $NoPath) {
-            if (Remove-FromUserPath $BinDir) { Write-Ok "Quitado del PATH de usuario" }
+            if (Remove-FromUserPath $BinDir) { Write-Ok "Removed from the user PATH" }
         }
         Write-Host ""
-        Write-Ok "Listo. Se conservaron tu configuracion, memoria y skills en $Prefix (borralo a mano si queres)."
+        Write-Ok "Done. Your configuration, memory and skills were kept in $Prefix (delete it by hand if you want)."
         return $true
     }
 
-    # ------------------------------------------------------------ instalar
+    # ------------------------------------------------------------ install
     $tempDir = $null
     try {
         $isLocal = $ScriptDir -and (Test-Path (Join-Path $ScriptDir "pyproject.toml")) -and (Test-Path (Join-Path $ScriptDir "cobalt_code"))
@@ -188,13 +188,13 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
         } else {
             $Source = "https://github.com/$Repo/archive/refs/heads/$Ref.zip"
         }
-        if ($Dev -and -not $isLocal) { throw "-Dev necesita correr install.ps1 desde una copia local del codigo." }
+        if ($Dev -and -not $isLocal) { throw "-Dev needs install.ps1 to run from a local copy of the source code." }
 
-        Write-Step "Buscando Python 3.9 o superior"
+        Write-Step "Looking for Python 3.9 or newer"
         $python = Find-Python
         if ($null -eq $python -and (Install-PythonWithWinget)) { $python = Find-Python }
         if ($null -eq $python) {
-            throw "No encontre Python 3.9+. Instalalo desde https://www.python.org/downloads/ (marca 'Add python.exe to PATH') y volve a correr el instalador."
+            throw "Python 3.9+ was not found. Install it from https://www.python.org/downloads/ (tick 'Add python.exe to PATH') and run the installer again."
         }
         Write-Ok ("Python {0} ({1})" -f $python.Version, $python.Exe)
 
@@ -203,21 +203,21 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
         if (Test-Path $VenvPy) {
             & $VenvPy -m pip --version *> $null
             $venvOk = ($LASTEXITCODE -eq 0)
-            if (-not $venvOk) { Write-Warn "El entorno virtual existente esta danado: lo recreo"; Remove-Item -Recurse -Force $Venv }
+            if (-not $venvOk) { Write-Warn "The existing virtual environment is broken: recreating it"; Remove-Item -Recurse -Force $Venv }
         }
         if ($venvOk) {
-            Write-Ok "Entorno virtual existente: $Venv"
+            Write-Ok "Existing virtual environment: $Venv"
         } else {
-            Write-Step "Creando entorno virtual en $Venv"
+            Write-Step "Creating a virtual environment in $Venv"
             $venvArgs = @($python.Args) + @("-m", "venv", $Venv)
-            Invoke-Checked $python.Exe $venvArgs "La creacion del entorno virtual"
+            Invoke-Checked $python.Exe $venvArgs "Creating the virtual environment"
         }
 
-        Write-Step "Actualizando pip"
-        Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--upgrade", "pip") "La actualizacion de pip"
+        Write-Step "Updating pip"
+        Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--upgrade", "pip") "Updating pip"
 
         if ($Source -match '^https?://') {
-            Write-Step "Descargando Cobalt desde $Source"
+            Write-Step "Downloading Cobalt from $Source"
             $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("cobalt-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
             New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
             $zip = Join-Path $tempDir "cobalt-code.zip"
@@ -229,23 +229,23 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
         }
 
         if ($Dev) {
-            Write-Step "Instalando Cobalt en modo editable desde $Source"
-            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-e", $Source) "La instalacion"
+            Write-Step "Installing Cobalt in editable mode from $Source"
+            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-e", $Source) "The installation"
         } else {
-            Write-Step "Instalando Cobalt y sus dependencias"
-            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--upgrade", "--force-reinstall", "--no-deps", $Source) "La instalacion"
-            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", $Source) "La instalacion de dependencias"
+            Write-Step "Installing Cobalt and its dependencies"
+            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--upgrade", "--force-reinstall", "--no-deps", $Source) "The installation"
+            Invoke-Checked $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", $Source) "Installing the dependencies"
         }
-        Write-Ok "Paquete instalado"
+        Write-Ok "Package installed"
 
-        Write-Step "Creando los comandos en $BinDir"
+        Write-Step "Creating the commands in $BinDir"
         New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
         foreach ($name in $Names) {
             $exe = Join-Path $Venv "Scripts\$name.exe"
-            if (-not (Test-Path $exe)) { throw "No se genero $exe" }
+            if (-not (Test-Path $exe)) { throw "$exe was not generated" }
             Copy-Item -Force $exe (Join-Path $BinDir "$name.exe")
         }
-        Write-Ok "cobalt.exe y mi-code.exe listos"
+        Write-Ok "cobalt.exe, cobalt-code.exe and mi-code.exe are ready"
 
         $previousHome = $env:COBALT_HOME
         $env:COBALT_HOME = $Prefix
@@ -255,23 +255,23 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
 
         if (-not $NoPath) {
             if (Add-ToUserPath $BinDir) {
-                Write-Ok "Agregado al PATH de usuario: $BinDir"
+                Write-Ok "Added to the user PATH: $BinDir"
             } else {
-                Write-Ok "$BinDir ya estaba en el PATH"
+                Write-Ok "$BinDir was already in PATH"
             }
             if (-not (Test-PathEntry $env:Path $BinDir)) { $env:Path = "$BinDir;$env:Path" }
         }
 
         Write-Host ""
-        Write-Host "  Cobalt instalado." -ForegroundColor Blue
+        Write-Host "  Cobalt is installed." -ForegroundColor Blue
         if ($FromFile) {
-            Write-Host "  Abri una terminal nueva y escribi:  cobalt" -ForegroundColor White
+            Write-Host "  Open a new terminal and type:  cobalt" -ForegroundColor White
         } else {
-            Write-Host "  Escribi:  cobalt" -ForegroundColor White
+            Write-Host "  Type:  cobalt" -ForegroundColor White
         }
-        Write-Host ("  Configura tus API keys en:  " + (Join-Path $Prefix ".env")) -ForegroundColor DarkGray
+        Write-Host ("  Set your API keys in:  " + (Join-Path $Prefix ".env")) -ForegroundColor DarkGray
         if ($Prefix -ne $DefaultPrefix -and $env:COBALT_HOME -ne $Prefix) {
-            Write-Warn "Usaste otra carpeta: defini COBALT_HOME=$Prefix para que Cobalt la encuentre."
+            Write-Warn "You used another folder: set COBALT_HOME=$Prefix so Cobalt finds it."
         }
         Write-Host ""
         return $true
@@ -286,5 +286,5 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
 $cobaltResult = @(Invoke-CobaltInstaller -Dev $Dev.IsPresent -Uninstall $Uninstall.IsPresent -NoPath $NoPath.IsPresent `
     -Prefix $Prefix -ScriptDir $PSScriptRoot -FromFile ([bool]$PSCommandPath))
 Remove-Item Function:\Invoke-CobaltInstaller -ErrorAction SilentlyContinue
-# "exit" solo cuando se corre como archivo: con "irm | iex" cerraria tu ventana de PowerShell.
+# "exit" only when run as a file: with "irm | iex" it would close your PowerShell window.
 if ($PSCommandPath -and -not ($cobaltResult.Count -gt 0 -and $cobaltResult[-1] -eq $true)) { exit 1 }

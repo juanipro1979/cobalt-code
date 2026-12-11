@@ -1,4 +1,4 @@
-"""Permite ejecutar `python -m cobalt_code`."""
+"""Allows running `python -m cobalt_code`."""
 
 from .cli import main
 

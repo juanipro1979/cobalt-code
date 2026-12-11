@@ -1,20 +1,20 @@
-"""Skills: instrucciones empaquetadas que el agente carga solo cuando las necesita.
+"""Skills: packaged instructions the agent loads only when it needs them.
 
-Una skill es una carpeta con un SKILL.md (mismo formato que las skills de Claude):
+A skill is a folder with a SKILL.md (same format as Claude skills):
 
     ~/.cobalt/skills/commit/SKILL.md
     ---
     name: commit
-    description: Escribe un buen mensaje de commit y commitea. Usala cuando...
+    description: Write a good commit message and commit. Use it when...
     ---
-    Instrucciones en Markdown. $ARGUMENTS se reemplaza por lo que escriba el usuario.
+    Markdown instructions. $ARGUMENTS is replaced with what the user typed.
 
-También vale un .md suelto (por ejemplo ~/.cobalt/skills/explicar.md).
+A single .md file also works (for example ~/.cobalt/skills/explain.md).
 
-Dónde se buscan (las últimas pisan a las primeras si se llaman igual):
+Search order (later ones override earlier ones with the same name):
 1. ~/.cobalt/skills                     (global)
-2. Carpetas de COBALT_SKILLS_PATH        (extra, separadas por ';' en Windows o ':' en Linux/macOS)
-3. <proyecto>/.cobalt/skills             (proyecto)
+2. Folders in COBALT_SKILLS_PATH         (extra, separated by ';' on Windows or ':' on Linux/macOS)
+3. <project>/.cobalt/skills              (project)
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ class Skill:
         return self.path.parent
 
     def files(self) -> List[str]:
-        """Archivos de apoyo de la skill (scripts, referencias), relativos a su carpeta."""
+        """Supporting files of the skill (scripts, references), relative to its folder."""
         if self.single_file:
             return []
         found: List[str] = []
@@ -118,7 +118,7 @@ class SkillRegistry:
         for raw in env_str("COBALT_SKILLS_PATH").split(os.pathsep):
             if raw.strip():
                 dirs.append((Path(os.path.expandvars(os.path.expanduser(raw.strip()))), "extra"))
-        dirs.append((self.root / ".cobalt" / "skills", "proyecto"))
+        dirs.append((self.root / ".cobalt" / "skills", "project"))
         return dirs
 
     def load(self) -> None:
@@ -137,7 +137,7 @@ class SkillRegistry:
                 if skill is not None:
                     self.skills[normalize_name(skill.name)] = skill
 
-    # ───────────── consultas ─────────────
+    # ───────────── queries ─────────────
 
     def get(self, name: str) -> Optional[Skill]:
         return self.skills.get(normalize_name(name or ""))
@@ -148,7 +148,7 @@ class SkillRegistry:
     def __len__(self) -> int:
         return len(self.skills)
 
-    # ───────────── para el modelo ─────────────
+    # ───────────── for the model ─────────────
 
     def tool_schema(self) -> Dict[str, Any]:
         names = [skill.name for skill in self.all()]
@@ -184,28 +184,28 @@ class SkillRegistry:
             "description, call use_skill with its name BEFORE starting, and follow what it says.",
         ]
         for skill in skills[:MAX_PROMPT_SKILLS]:
-            lines.append(f"- {skill.name}: {skill.description or '(sin descripción)'}")
+            lines.append(f"- {skill.name}: {skill.description or '(no description)'}")
         if len(skills) > MAX_PROMPT_SKILLS:
-            lines.append(f"- … y {len(skills) - MAX_PROMPT_SKILLS} más (usá use_skill con el nombre exacto).")
+            lines.append(f"- … and {len(skills) - MAX_PROMPT_SKILLS} more (call use_skill with the exact name).")
         return "\n".join(lines)
 
     def render(self, skill: Skill, arguments: str = "") -> str:
-        """Texto completo de la skill para el modelo."""
+        """Full text of the skill for the model."""
         arguments = (arguments or "").strip()
         body = skill.body.replace("$ARGUMENTS", arguments) if "$ARGUMENTS" in skill.body else skill.body
         parts = [f"# Skill: {skill.name}"]
         if not skill.single_file:
-            parts.append(f"Carpeta de la skill: {skill.directory}")
+            parts.append(f"Skill folder: {skill.directory}")
             files = skill.files()
             if files:
                 listed = "\n".join(f"- {skill.directory / f}" for f in files)
                 parts.append(
-                    "Archivos de apoyo (leelos con read_file o ejecutalos con run_command usando la ruta completa):\n"
+                    "Supporting files (read them with read_file or run them with run_command using the full path):\n"
                     + listed
                 )
-            parts.append("Las rutas relativas de estas instrucciones son relativas a la carpeta de la skill.")
+            parts.append("Relative paths in these instructions are relative to the skill folder.")
         parts.append("")
         parts.append(body)
         if arguments and "$ARGUMENTS" not in skill.body:
-            parts.append(f"\nArgumentos del usuario: {arguments}")
+            parts.append(f"\nUser arguments: {arguments}")
         return "\n".join(parts)
