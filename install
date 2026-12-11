@@ -1,0 +1,47 @@
+echo `# <#` > /dev/null 2>&1
+# ---------------------------------------------------------------------------
+#  Cobalt - instalador universal (el mismo link para todos los sistemas)
+#
+#    Windows (PowerShell):  irm https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | iex
+#    macOS / Linux / WSL:   curl -fsSL https://raw.githubusercontent.com/juanipro1979/cobalt-code/main/install | sh
+#
+#  Este archivo es valido a la vez como script de sh y de PowerShell: cada uno
+#  ignora la parte del otro y descarga el instalador que corresponde.
+# ---------------------------------------------------------------------------
+set -eu
+COBALT_REPO="${COBALT_REPO:-juanipro1979/cobalt-code}"
+COBALT_REF="${COBALT_REF:-main}"
+COBALT_BASE_URL="${COBALT_BASE_URL:-https://raw.githubusercontent.com/$COBALT_REPO/$COBALT_REF}"
+cobalt_tmp="$(mktemp)"
+if command -v curl > /dev/null 2>&1; then
+  curl -fsSL "$COBALT_BASE_URL/install.sh" -o "$cobalt_tmp"
+elif command -v wget > /dev/null 2>&1; then
+  wget -qO "$cobalt_tmp" "$COBALT_BASE_URL/install.sh"
+else
+  echo "Cobalt: necesito curl o wget para descargar el instalador." >&2
+  rm -f "$cobalt_tmp"
+  exit 1
+fi
+if sh "$cobalt_tmp" "$@"; then cobalt_status=0; else cobalt_status=$?; fi
+rm -f "$cobalt_tmp"
+exit $cobalt_status
+#> | Out-Null
+
+# ----------------------------- PowerShell ----------------------------------
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = if ($env:COBALT_REPO) { $env:COBALT_REPO } else { 'juanipro1979/cobalt-code' }
+    $ref = if ($env:COBALT_REF) { $env:COBALT_REF } else { 'main' }
+    $base = if ($env:COBALT_BASE_URL) { $env:COBALT_BASE_URL.TrimEnd('/') } else { "https://raw.githubusercontent.com/$repo/$ref" }
+    if ($PSVersionTable.PSVersion.Major -ge 6 -and -not $IsWindows) {
+        # PowerShell en macOS o Linux: usa el instalador de sh.
+        sh -c "curl -fsSL '$base/install' | sh"
+        return
+    }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+    $installer = Invoke-RestMethod -UseBasicParsing -Uri "$base/install.ps1"
+    if ($installer -is [byte[]]) { $installer = [Text.Encoding]::UTF8.GetString($installer) }
+    & ([scriptblock]::Create($installer))
+}

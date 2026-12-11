@@ -1,0 +1,26 @@
+{
+  "name": "cobalt-code",
+  "version": "0.3.0",
+  "description": "Cobalt: agente de programación autónomo para la terminal (Ollama + APIs compatibles con OpenAI), con MCP, skills y memoria.",
+  "keywords": ["ai", "agent", "cli", "coding", "ollama", "openai", "gemini", "groq", "mcp"],
+  "homepage": "https://github.com/juanipro1979/cobalt-code#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanipro1979/cobalt-code.git"
+  },
+  "bin": {
+    "cobalt": "bin/cobalt.js",
+    "cobalt-code": "bin/cobalt.js",
+    "mi-code": "bin/cobalt.js"
+  },
+  "files": [
+    "bin/",
+    "cobalt_code/",
+    "!**/__pycache__",
+    "pyproject.toml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=16"
+  }
+}

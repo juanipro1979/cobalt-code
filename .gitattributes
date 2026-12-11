@@ -1,0 +1,3 @@
+# Los instaladores de sh se rompen con finales de línea de Windows: siempre LF.
+* text=auto eol=lf
+*.bat text eol=crlf
