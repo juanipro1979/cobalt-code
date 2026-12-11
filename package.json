@@ -1,6 +1,6 @@
 {
   "name": "cobalt-code",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Cobalt: an autonomous coding agent for the terminal (Ollama + OpenAI-compatible APIs), with MCP, skills and memory.",
   "keywords": ["ai", "agent", "cli", "coding", "ollama", "openai", "gemini", "groq", "mcp"],
   "homepage": "https://github.com/juanipro1979/cobalt-code#readme",

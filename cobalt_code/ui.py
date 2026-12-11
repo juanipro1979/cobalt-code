@@ -158,6 +158,7 @@ class UI:
         skills_count: int = 0,
         mcp_count: int = 0,
         memory_counts: Optional[Tuple[int, int]] = None,
+        effort: str = "auto",
     ) -> None:
         if self.console.width >= 60:
             logo = Text()
@@ -174,6 +175,8 @@ class UI:
         info.add_column(overflow="fold")
         info.add_row("model", Text(model or "?", style="bold #bfdbfe"))
         info.add_row("provider", Text(provider_label, style="brand.light"))
+        info.add_row("effort", Text(effort + ("  (model default · /effort to change)" if effort == "auto" else ""),
+                                    style="brand.light"))
         info.add_row("folder", Text(str(cwd), style="brand.light"))
         info.add_row(
             "permissions",
@@ -205,6 +208,7 @@ class UI:
         tips = Text.assemble(
             ("/help", "accent"), " commands  ·  ",
             ("/model", "accent"), " pick a model  ·  ",
+            ("/effort", "accent"), " thinking  ·  ",
             ("#text", "accent"), " remember  ·  ",
             ("!cmd", "accent"), " run in your shell  ·  ",
             ("Alt+Enter", "accent"), " new line  ·  ",

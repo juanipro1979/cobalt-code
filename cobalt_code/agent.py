@@ -381,6 +381,8 @@ class Agent:
                     self.messages.pop()  # the user can send the message again (up arrow)
                 return
 
+            for notice in result.notices:
+                self.ui.note(notice)
             turn_tokens += sum(result.usage.values()) if result.usage else 0
             calls: List[ToolCall] = result.tool_calls
             content = strip_think(result.content)

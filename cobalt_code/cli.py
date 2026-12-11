@@ -15,6 +15,8 @@ from rich.text import Text
 from . import __app_name__, __version__
 from .agent import Agent
 from .config import (
+    EFFORT_DESCRIPTIONS,
+    EFFORT_LEVELS,
     HISTORY_FILE,
     HOME_DIR,
     PROVIDERS,
@@ -25,8 +27,10 @@ from .config import (
     env_model_override,
     env_str,
     load_env_files,
+    normalize_effort,
     ollama_reachable,
     save_choice,
+    save_effort,
     secret_like,
 )
 from .firstrun import ensure_home
@@ -43,6 +47,7 @@ COMMANDS = {
     "/model": "Pick a model from the list (or /model <name>)",
     "/models": "Same picker; /models <filter> pre-filters, /models all also shows non-chat models",
     "/provider": "Pick a provider and then a model (or /provider <" + "|".join(PROVIDERS) + ">)",
+    "/effort": "Pick how hard the model thinks (or /effort <" + "|".join(EFFORT_LEVELS) + ">)",
     "/memory": "What Cobalt remembers (/memory add · global · forget)",
     "/resume": "Pick a saved conversation to resume (or /resume <number>)",
     "/skills": "List the installed skills (/skills reload reloads them)",
@@ -66,6 +71,13 @@ def _fix_stdio() -> None:
             pass
 
 
+def _effort_arg(value: str) -> str:
+    try:
+        return normalize_effort(value)
+    except ConfigError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cobalt",
@@ -76,6 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Answer the message and exit, without interactive mode.")
     parser.add_argument("--provider", help="Provider: " + ", ".join(PROVIDERS) + ".")
     parser.add_argument("-m", "--model", help="Model to use (for example qwen2.5-coder:7b).")
+    parser.add_argument("-e", "--effort", type=_effort_arg, metavar="LEVEL",
+                        help="How hard the model thinks: " + ", ".join(EFFORT_LEVELS) + " (default: auto).")
     parser.add_argument("-y", "--yes", "--auto", dest="auto", action="store_true",
                         help="Approve edits and commands automatically.")
     parser.add_argument("-C", "--cwd", help="Project folder (default: the current one).")
@@ -116,6 +130,10 @@ class SlashCompleter(Completer):
             for option in subcommands[command]:
                 if option.startswith(argument.lower()):
                     yield Completion(option, start_position=-len(argument))
+        elif command == "/effort":
+            for level in EFFORT_LEVELS:
+                if level.startswith(argument.lower()):
+                    yield Completion(level, start_position=-len(argument), display_meta=EFFORT_DESCRIPTIONS[level])
         elif command == "/provider":
             for name in PROVIDERS:
                 if name.startswith(argument.lower()):
@@ -190,7 +208,7 @@ class Repl:
             mode = ("", " permissions: ask ")
         parts = [
             ("class:toolbar.brand", " ◆ Cobalt "),
-            ("", f" {backend.provider} · {backend.model} ·"),
+            ("", f" {backend.provider} · {backend.model} · effort {backend.effort} ·"),
             mode,
         ]
         mcp = self.agent.mcp
@@ -229,7 +247,7 @@ class Repl:
         mcp_count = len(self.agent.mcp.servers) if self.agent.mcp is not None else 0
         memory_counts = self.agent.memory.counts() if self.agent.memory is not None else None
         self.ui.banner(PROVIDERS[self.settings.provider].label, self.agent.backend.model,
-                       self.agent.root, self.agent.state.auto_approve,
+                       self.agent.root, self.agent.state.auto_approve, effort=self.agent.backend.effort,
                        skills_count=len(self.agent.skills), mcp_count=mcp_count, memory_counts=memory_counts)
         if resumed is not None:
             announce_resume(self.ui, resumed)
@@ -320,6 +338,8 @@ class Repl:
                 self._pick_model(query=argument)
         elif name == "/provider":
             self._provider_command(argument)
+        elif name in ("/effort", "/esfuerzo"):
+            self._effort_command(argument)
         elif name == "/undo":
             message = self.agent.toolbox.undo()
             if message is None:
@@ -470,6 +490,50 @@ class Repl:
         self._prefetch_models()
         return True
 
+    # ───────────── reasoning effort ─────────────
+
+    def _effort_command(self, argument: str) -> None:
+        current = self.agent.backend.effort
+        if argument:
+            try:
+                level = normalize_effort(argument)
+            except ConfigError as error:
+                self.ui.warn(str(error))
+                return
+            self._set_effort(level)
+            return
+        if not can_pick():
+            for level in EFFORT_LEVELS:
+                marker = "●" if level == current else " "
+                self.ui.note(f"{marker} {level:<7} {EFFORT_DESCRIPTIONS[level]}")
+            self.ui.note("Switch with /effort <level>.")
+            return
+        items = [PickItem(level, level, EFFORT_DESCRIPTIONS[level], current=level == current)
+                 for level in EFFORT_LEVELS]
+        choice = pick(f"Select the effort · {self.agent.backend.model}", items,
+                      note="More effort: better answers on hard tasks, but slower and more tokens.")
+        if choice is None:
+            self.ui.note(f"Effort unchanged: {current}")
+            return
+        self._set_effort(choice)
+
+    def _set_effort(self, level: str) -> None:
+        self.agent.backend.effort = level
+        self.settings.effort = level
+        self.agent.settings.effort = level
+        self.ui.success(f"Effort: {level} · {EFFORT_DESCRIPTIONS[level]}")
+        try:
+            save_effort(level)
+        except OSError as error:
+            self.ui.warn(f"Could not save it as the default: {error}")
+            return
+        configured = env_str("COBALT_EFFORT")
+        if configured:
+            self.ui.note(f"COBALT_EFFORT={configured} in your .env still sets the effort on startup; "
+                         "this choice is for this session.")
+        else:
+            self.ui.note("Saved as the default for your next sessions.")
+
     # ───────────── memory, sessions, skills, MCP ─────────────
 
     def _remember(self, text: str, scope: str) -> None:
@@ -583,6 +647,7 @@ class Repl:
         rows = [
             ("provider", PROVIDERS[backend.provider].label),
             ("model", backend.model),
+            ("effort", f"{backend.effort} · {EFFORT_DESCRIPTIONS.get(backend.effort, '')}"),
             ("endpoint", backend.describe()),
             ("folder", str(self.agent.root)),
             ("permissions", "auto" if self.agent.state.auto_approve else "ask [y/n/auto]"),
@@ -653,6 +718,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             env_files=env_files,
             injected_secrets=injected,
             max_steps=args.max_steps,
+            effort=args.effort,
         )
         backend = create_backend(settings)
     except ConfigError as error:
